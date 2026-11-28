@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.10';
+  const VERSION = 'V.11';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -49,8 +49,53 @@
   const fechaTxt = (d) => C.fechaCorta(d);
   const hoyTxt = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()); };
 
+  /* ---------- carpeta Crudos de Documentos del Centro ----------
+     Dentro del centro, Rutas vive en el mismo sitio que Documentos y puede usar su carpeta
+     Crudos (OneDrive): trae de ahí los crudos diarios y guarda ahí los que se cargan a mano,
+     para que Documentos los vea en «Qué falta». No crea la base si no existe. */
+  async function carpetaCrudos(pedir) {
+    try {
+      const db = await new Promise((ok, mal) => { const r = indexedDB.open('centro_docs', 1); r.onupgradeneeded = () => r.transaction.abort(); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
+      if (!db.objectStoreNames.contains('carpetas')) { db.close(); return null; }
+      const h = await new Promise((ok) => { const r = db.transaction('carpetas').objectStore('carpetas').get('crudos'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+      if (!h) return null;
+      const m = { mode: 'readwrite' };
+      let p = await h.queryPermission(m);
+      if (p !== 'granted' && pedir) p = await h.requestPermission(m);
+      return { h, ok: p === 'granted' };
+    } catch (_) { return null; }
+  }
+  async function guardarEnCrudos(file, fecha) {
+    const c = await carpetaCrudos(false);
+    if (!c || !c.ok || !fecha) return false;
+    try {
+      let d = await c.h.getDirectoryHandle('Despachos diarios', { create: true });
+      d = await d.getDirectoryHandle(fecha.slice(0, 7), { create: true });
+      const fh = await d.getFileHandle(file.name.replace(/[\\/:*?"<>|]/g, '_'), { create: true });
+      const w = await fh.createWritable(); await w.write(file); await w.close();
+      return true;
+    } catch (_) { return false; }
+  }
+  /* Los crudos diarios más nuevos de Crudos/Despachos diarios (los de las últimas 20 horas, o los 2 más nuevos). */
+  async function traerDeCrudos() {
+    const c = await carpetaCrudos(true);
+    if (!c || !c.ok) { toast('Sin acceso a la carpeta Crudos. Elígela en Documentos del Centro.', 'bad'); return; }
+    const meses = new Set([diaDe(Date.now()).slice(0, 7), diaDe(Date.now() + 86400000).slice(0, 7), diaDe(Date.now() - 86400000).slice(0, 7)]);
+    const fs = [];
+    for (const mes of meses) {
+      try {
+        const d = await (await c.h.getDirectoryHandle('Despachos diarios')).getDirectoryHandle(mes);
+        for await (const [n, h] of d.entries()) if (h.kind === 'file' && /\.xls[xm]?$/i.test(n) && !n.startsWith('~$')) fs.push(await h.getFile());
+      } catch (_) {}
+    }
+    if (!fs.length) { toast('No hay crudos diarios en Crudos/Despachos diarios.', 'bad'); return; }
+    fs.sort((a, b) => b.lastModified - a.lastModified);
+    const recientes = fs.filter((f) => f.lastModified >= Date.now() - 20 * 3600000);
+    await cargarArchivos(recientes.length ? recientes : fs.slice(0, 2), true);
+  }
+
   /* ---------- archivos ---------- */
-  async function cargarArchivos(lista) {
+  async function cargarArchivos(lista, deCrudos) {
     const files = [...lista].filter((f) => /\.xls[xm]?$/i.test(f.name));
     if (!files.length) { toast('Elige archivos de Excel del sistema (.xlsx).', 'bad'); return; }
     const msgs = [];
@@ -58,6 +103,7 @@
       try {
         const a = C.leerLibro(new Uint8Array(await f.arrayBuffer()), f.name, window.XLSX);
         a.file = f; a.cargado = Date.now(); a.generado = f.lastModified || null;
+        if (!deCrudos) guardarEnCrudos(f, a.fecha);
         /* Un crudo nuevo reemplaza al que tenga la misma fecha (o el mismo nombre). */
         const viejo = S.archivos.find((x) => x.fecha === a.fecha || x.nombre === a.nombre);
         S.archivos = S.archivos.filter((x) => x.fecha !== a.fecha && x.nombre !== a.nombre).concat(a).sort((x, y) => x.fecha.localeCompare(y.fecha));
@@ -275,6 +321,7 @@
             <b>Arrastra aquí los crudos del sistema</b>
             <span class="muted">El de hoy (rutas AM) y el de mañana (rutas PM). Puedes cargar uno o los dos.</span>
           </button>
+          ${S.hayCrudos ? '<button type="button" class="btn sm" data-act="traerCrudos" style="margin-top:10px">Traer los de Crudos (Documentos)</button>' : ''}
           <p class="dim" style="font-size:12px;line-height:1.6;margin:14px 4px 0">La app reconoce cada archivo por la columna Fecha. Lo verificado hoy es AM, el crudo de mañana es PM y lo verificado ayer (la carga PM de ayer) no se vuelve a reportar.</p>
         </div>`;
       return;
@@ -320,6 +367,7 @@
               <button type="button" class="btn sm ghost" data-act="limpiarArchivos" title="Quita todos los crudos cargados">Limpiar</button></div>
             ${archivos}
             <button type="button" class="drop" data-act="abrir" id="dropZone">Arrastra otro crudo aquí o haz clic para buscarlo</button>
+            ${S.hayCrudos ? '<button type="button" class="btn sm" data-act="traerCrudos" style="margin-top:10px">Traer los de Crudos (Documentos)</button>' : ''}
           </div>
           <div class="card pad stack">
             <h2>Tipo de carga</h2>
@@ -866,6 +914,7 @@
     try {
       switch (a) {
         case 'abrir': $('#fileInput').click(); break;
+        case 'traerCrudos': traerDeCrudos(); break;
         case 'quitarArchivo': quitarArchivo(Number(b.dataset.v)); break;
         case 'limpiarArchivos': if (confirm('¿Quitar todos los crudos cargados? No borra ningún cierre guardado.')) reiniciar(); break;
         case 'solo': S.solo = b.dataset.v === '1'; vResumen(); break;
@@ -1083,6 +1132,7 @@
       if (e.dataTransfer && e.dataTransfer.files.length) { if (S.tab !== 'resumen') irA('resumen'); cargarArchivos(e.dataTransfer.files); }
     });
     pintar();
+    carpetaCrudos(false).then((c) => { if (c) { S.hayCrudos = true; if (S.tab === 'resumen' || !S.tab) pintar(); } });
   }
   iniciar();
 })();
