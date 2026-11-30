@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.13';
+  const VERSION = 'V.2026.14';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -903,15 +903,17 @@
         if (L && L.length) await abrirCierre(L[L.length - 1], false);
       } catch (_) { /* sin permiso: se queda la barra para elegir */ }
     }
+    if (t === 'fill') { window.FillRate.abrir(); return; }
     pintar();
   }
   function pintar() {
-    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig })[S.tab]();
+    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig, fill: () => window.FillRate.pintar() })[S.tab]();
   }
 
   async function onClick(e) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
+    if (/^fr/.test(a) && window.FillRate.clic(a, b.dataset.v)) return;
     try {
       switch (a) {
         case 'abrir': $('#fileInput').click(); break;
@@ -1034,6 +1036,7 @@
 
   async function onChange(e) {
     const t = e.target;
+    if (t.matches('[data-fr]')) { window.FillRate.cambio(t); return; }
     if (t.matches('[data-fk]')) {
       const set = S.filtros[t.dataset.fk];
       t.checked ? set.add(t.value) : set.delete(t.value);
@@ -1092,6 +1095,7 @@
 
   function iniciar() {
     $('#ver').textContent = VERSION;
+    window.FillRate.iniciar({ carpetaCrudos, toast, exportar, archivos: () => S.archivos });
     instalacion();
     leerSesion().then((ses) => {
       if (!ses || !ses.archivos || !ses.archivos.length || S.archivos.length) return;
