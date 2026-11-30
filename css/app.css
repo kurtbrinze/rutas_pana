@@ -179,3 +179,7 @@ table.t td{height:var(--rz-fila,44px)}
 .fmeta{border-collapse:collapse;margin-top:6px;font-size:12px;width:100%}
 .fmeta td{padding:2px 0;color:var(--tx2);font-variant-numeric:tabular-nums}
 .fmeta td:first-child{color:var(--tx3);padding-right:10px;white-space:nowrap;width:1%}
+
+/* Fill Rate */
+#v-fill input[type=date]{height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--line2);background:var(--s1);color:var(--tx);font:inherit;font-size:13px;color-scheme:dark}
+:root[data-tema=claro] #v-fill input[type=date]{color-scheme:light}
