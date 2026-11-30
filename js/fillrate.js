@@ -17,8 +17,9 @@
   const isoDe = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const hoy = () => isoDe(new Date());
   const meses = (a, b) => { const out = []; let [y, m] = a.split('-').map(Number); const [y2, m2] = b.split('-').map(Number); while (y < y2 || (y === y2 && m <= m2)) { out.push(y + '-' + p2(m)); m++; if (m > 12) { m = 1; y++; } } return out; };
-  const META = 0.98;   // referencia de color: verde desde 98 %
-  const color = (fr) => fr == null ? 'var(--tx3)' : fr >= META ? 'var(--ok)' : fr >= 0.9 ? 'var(--warn)' : 'var(--bad)';
+  /* Meta de Fill Rate: se cambia en pantalla y queda guardada (por defecto 95 %). Verde desde la meta, ámbar hasta 5 puntos abajo. */
+  const meta = () => { const v = +lsGet('rutas.frMeta', 95); return (isFinite(v) && v > 0 ? v : 95) / 100; };
+  const color = (fr) => fr == null ? 'var(--tx3)' : fr >= meta() ? 'var(--ok)' : fr >= meta() - 0.05 ? 'var(--warn)' : 'var(--bad)';
   const CACHE = 'rutas.despOC.v1';
 
   const F = { desde: null, hasta: null, tienda: null, cargando: false, ocs: null, desp: null, info: '', vista: 'tienda' };
@@ -148,6 +149,7 @@
     const cab = `<div class="bar">
         <h1 class="t">Fill Rate OC Walmart · Directo</h1>
         <label class="dim" style="font-size:12px">Entrega (cancel date) del <input type="date" data-fr="desde" value="${F.desde}"> al <input type="date" data-fr="hasta" value="${F.hasta}"></label>
+        <label class="dim" style="font-size:12px">Meta <input type="number" data-fr="meta" min="1" max="100" step="0.5" value="${Math.round(meta() * 1000) / 10}" style="width:64px"> %</label>
         <div class="seg">${[['ayer', 'Ayer'], ['7', '7 días'], ['30', '30 días']].map(([k, l]) => `<button type="button" data-act="frRango" data-v="${k}">${l}</button>`).join('')}</div>
         <div class="right"><button type="button" class="btn" data-act="frLeer">Actualizar</button><button type="button" class="btn" data-act="frExp"${F.ocs ? '' : ' disabled'}>Exportar a Excel</button></div>
       </div>`;
@@ -160,7 +162,7 @@
     const det = F.tienda != null ? R.filas.filter((f) => f.tienda === F.tienda).sort((a, b) => a.cancel.localeCompare(b.cancel)) : [];
     v.innerHTML = cab + `<p class="dim" style="font-size:12px;margin:-6px 0 12px">${esc(F.info)} · Pendientes (entrega de hoy en adelante y sin despacho) no cuentan.</p>
       <div class="kpis">
-        ${kpi('Fill Rate', pc(R.fr), 'unidades despachadas hasta lo pedido', 'color:' + color(R.fr))}
+        ${kpi('Fill Rate', pc(R.fr), 'meta ' + pc(meta()) + ' · despachado hasta lo pedido', 'color:' + color(R.fr))}
         ${kpi('OC evaluadas', n0(R.ev.length), R.pend ? R.pend + ' pendientes' : 'de ' + R.filas.length)}
         ${kpi('Pedido', n0(R.tot.ped), 'unidades')}
         ${kpi('Despachado', n0(R.tot.desp), n0(R.tot.ok) + ' contra lo pedido')}
@@ -215,6 +217,7 @@
   }
   function cambio(el) {
     if (!el.dataset.fr) return false;
+    if (el.dataset.fr === 'meta') { const v = +el.value; if (v > 0 && v <= 100) lsSet('rutas.frMeta', v); pintar(); return true; }
     if (el.value) F[el.dataset.fr] = el.value;
     if (F.desde > F.hasta) [F.desde, F.hasta] = [F.hasta, F.desde];
     F.ocs ? actualizar(false) : pintar();
