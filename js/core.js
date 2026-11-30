@@ -233,6 +233,24 @@
     return est.lineas.filter((l) => (f.carga === 'AM' ? l.clase === 'AM' : f.carga === 'PM' ? l.clase === 'PM' : (l.clase === 'AM' || l.clase === 'PM'))
       && (f.tipo === 'Todo' || !f.tipo || l.tipo === f.tipo));
   }
+  /* Canal de distribución de una tienda Walmart: Directo o CrossDock. Manda el maestro de
+     tiendas que deja Desviaciones (localStorage rz.tiendasWM, mismo sitio dentro del Centro); sin
+     él, una línea a la ruta del centro de tránsito (Fragua / CEDI) es CrossDock y otra tienda
+     con Store Number es Directo. Los clientes que no son Walmart no tienen canal. */
+  let TWM = null;
+  function tiendasWM() {
+    if (TWM) return TWM;
+    try { TWM = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('rz.tiendasWM')) || '{}') || {}; } catch (_) { TWM = {}; }
+    return TWM;
+  }
+  function canalDe(l, nombreRuta) {
+    const s = String(l.tienda || '').replace(/^0+/, '');
+    if (!s) return '';
+    const t = tiendasWM()[s];
+    if (t && t.canal) return t.canal;
+    return /fragua|tr[aá]nsito|cedi/i.test(nombreRuta || '') ? 'CrossDock' : 'Directo';
+  }
+
   /** Cadena × Clave o Tienda × Clave, con totales por fila y por columna. */
   function matrizCadenas(est, cfg, f) {
     let ls = filtrarLineas(est, f);
@@ -240,17 +258,17 @@
     if (!f.otros) ls = ls.filter((l) => l.cad);
     if (f.vista === 'tienda' && f.cadena && f.cadena !== '*') ls = ls.filter((l) => (l.cad ? l.cad.nombre : OTROS) === f.cadena);
     const filaDe = (l) => f.vista === 'tienda' ? l.clienteNombre : (l.cad ? l.cad.nombre : OTROS);
-    const m = {}, cods = new Set(), tiendas = {};
+    const m = {}, cods = new Set(), tiendas = {}, nomR = f.vista === 'tienda' ? nombreRutaDatos(est.lineas) : {};
     ls.forEach((l) => {
       const r = filaDe(l); cods.add(l.codigo);
       (m[r] = m[r] || {})[l.codigo] = (m[r][l.codigo] || 0) + l.cantidad;
       (tiendas[r] = tiendas[r] || new Set()).add(l.cliente || l.clienteNombre);
-      if (f.vista === 'tienda') tiendas[r].cad = l.cad ? l.cad.nombre : OTROS;
+      if (f.vista === 'tienda') { tiendas[r].cad = l.cad ? l.cad.nombre : OTROS; const cn = canalDe(l, nomR[l.ruta]); if (cn) tiendas[r].canal = cn; }
     });
     const cols = ordenClaves(cods, cfg).filter((c) => Object.values(m).some((r) => r[c]));
     let filas = Object.keys(m).map((r) => {
       const vals = cols.map((c) => m[r][c] || 0);
-      return { nombre: r, vals, total: vals.reduce((a, b) => a + b, 0), tiendas: tiendas[r].size, cadena: tiendas[r].cad };
+      return { nombre: r, vals, total: vals.reduce((a, b) => a + b, 0), tiendas: tiendas[r].size, cadena: tiendas[r].cad, canal: tiendas[r].canal || '' };
     });
     if (f.vista === 'tienda') filas.sort((a, b) => b.total - a.total);
     else {
@@ -277,7 +295,7 @@
     const cliR = {}; ch.forEach((l) => { (cliR[l.ruta] = cliR[l.ruta] || new Set()).add(l.cliente || l.clienteNombre); });
     const porRuta = Object.keys(chR).map((r) => ({ ruta: r, nombre: nombres[r] || '', u: chR[r], clientes: cliR[r].size, normal: noR[r] || 0, pct: pct(chR[r], noR[r]) }))
       .sort((a, b) => b.u - a.u);
-    const chK = {}; ch.forEach((l) => { const k = l.clienteNombre + '|' + l.ruta; const o = chK[k] = chK[k] || { cliente: l.clienteNombre, ruta: l.ruta, rutaNombre: nombres[l.ruta] || '', cadena: l.cad ? l.cad.nombre : 'Otros clientes', u: 0 }; o.u += l.cantidad; });
+    const chK = {}; ch.forEach((l) => { const k = l.clienteNombre + '|' + l.ruta; const o = chK[k] = chK[k] || { cliente: l.clienteNombre, ruta: l.ruta, rutaNombre: nombres[l.ruta] || '', cadena: l.cad ? l.cad.nombre : 'Otros clientes', canal: canalDe(l, nombres[l.ruta]), u: 0 }; o.u += l.cantidad; });
     const porCliente = Object.values(chK).sort((a, b) => b.u - a.u);
     const totalCh = ch.reduce((s, l) => s + l.cantidad, 0), totalNo = nor.reduce((s, l) => s + l.cantidad, 0);
     return { porClave, porRuta, porCliente, total: totalCh, normal: totalNo, pct: pct(totalCh, totalNo), rutas: porRuta.length, clientes: new Set(ch.map((l) => l.cliente || l.clienteNombre)).size };
@@ -412,6 +430,6 @@
     return { fechas, filas };
   }
 
-  root.Core = { norm, up, fechaDe, leerFilas, leerLibro, clasificar, cadenaDe, resumen, deteccion, matrizCadenas, cambios, verificacion,
+  root.Core = { canalDe, norm, up, fechaDe, leerFilas, leerLibro, clasificar, cadenaDe, resumen, deteccion, matrizCadenas, cambios, verificacion,
     fotoCierre, estDesdeCierre, indiceDia, dividirPorDia, tendencia, pronostico, sumarDias, tituloResumen, fechaCorta, hora, partes, MESES_L, DIAS_C };
 })(typeof window !== 'undefined' ? window : globalThis);

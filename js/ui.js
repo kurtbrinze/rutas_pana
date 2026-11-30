@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.12';
+  const VERSION = 'V.2026.13';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -513,10 +513,10 @@
     : `<div class="card empty"><b>No se pudo abrir el cierre</b>Revisa el acceso a la carpeta Hx.</div>`;
   function matrizHTML(m, primera, extra) {
     if (!m.filas.length) return '<div class="empty">No hay líneas con estos filtros.</div>';
-    const cab = `<tr><th>${primera}</th>${extra ? '<th>CADENA</th>' : ''}${m.cols.map((c) => `<th class="n">${esc(c)}</th>`).join('')}<th class="n tc">TOTAL</th></tr>`;
+    const cab = `<tr><th>${primera}</th>${extra ? '<th>CANAL</th><th>CADENA</th>' : ''}${m.cols.map((c) => `<th class="n">${esc(c)}</th>`).join('')}<th class="n tc">TOTAL</th></tr>`;
     const max = Math.max(1, ...m.filas.flatMap((f) => f.vals));
-    const filas = m.filas.map((f) => `<tr><td>${esc(f.nombre)}</td>${extra ? `<td class="dim">${esc(f.cadena || '')}</td>` : ''}${f.vals.map((v) => v ? `<td class="n" style="background:rgba(229,231,235,${(0.03 + 0.28 * v / max).toFixed(3)})">${n0(v)}</td>` : '<td class="n z">·</td>').join('')}<td class="n tc">${n0(f.total)}</td></tr>`).join('');
-    const tot = `<tr class="tot"><td>Total</td>${extra ? '<td></td>' : ''}${m.totales.map((v) => `<td class="n">${n0(v)}</td>`).join('')}<td class="n tc">${n0(m.total)}</td></tr>`;
+    const filas = m.filas.map((f) => `<tr><td>${esc(f.nombre)}</td>${extra ? `<td class="dim">${esc(f.canal || '—')}</td><td class="dim">${esc(f.cadena || '')}</td>` : ''}${f.vals.map((v) => v ? `<td class="n" style="background:rgba(229,231,235,${(0.03 + 0.28 * v / max).toFixed(3)})">${n0(v)}</td>` : '<td class="n z">·</td>').join('')}<td class="n tc">${n0(f.total)}</td></tr>`).join('');
+    const tot = `<tr class="tot"><td>Total</td>${extra ? '<td></td><td></td>' : ''}${m.totales.map((v) => `<td class="n">${n0(v)}</td>`).join('')}<td class="n tc">${n0(m.total)}</td></tr>`;
     return `<div class="tw"><table class="t"><thead>${cab}</thead><tbody>${filas}${tot}</tbody></table></div>`;
   }
   function vCadenas() {
@@ -548,7 +548,8 @@
     S.matriz = m;
   }
   function aoaMatriz(m, primera) {
-    return [[primera].concat(m.cols, 'TOTAL')].concat(m.filas.map((f) => [f.nombre].concat(f.vals, f.total))).concat([['Total'].concat(m.totales, m.total)]);
+    const t = primera === 'Tienda';
+    return [[primera].concat(t ? ['Canal', 'Cadena'] : [], m.cols, 'TOTAL')].concat(m.filas.map((f) => [f.nombre].concat(t ? [f.canal || '', f.cadena || ''] : [], f.vals, f.total))).concat([['Total'].concat(t ? ['', ''] : [], m.totales, m.total)]);
   }
 
   /* ================= CAMBIOS ================= */
@@ -588,9 +589,9 @@
             ${r.porRuta.map((x) => `<tr><td><span class="mono" style="color:var(--g);margin-right:8px">${esc(x.ruta)}</span>${esc(x.nombre)}</td><td class="n">${n0(x.u)}</td><td class="n dim">${x.clientes}</td><td class="n" style="${w(x.pct)}">${pct(x.pct)}</td></tr>`).join('')}
             <tr class="tot"><td>Total</td><td class="n">${n0(r.total)}</td><td class="n">${r.clientes}</td><td class="n">${pct(r.pct)}</td></tr></tbody></table></div></div>
           <div class="card"><div class="hd"><h3>Por cliente</h3></div>
-            <div class="tw" style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>CLIENTE</th><th>RUTA</th><th class="n">CAMBIOS</th></tr></thead><tbody>
-            ${r.porCliente.map((x) => `<tr><td>${esc(x.cliente)}<div class="dim" style="font-size:11px">${esc(x.cadena)}</div></td><td class="dim">${esc(x.ruta + ' ' + x.rutaNombre)}</td><td class="n">${n0(x.u)}</td></tr>`).join('')}
-            <tr class="tot"><td>Total</td><td></td><td class="n">${n0(r.total)}</td></tr></tbody></table></div></div>
+            <div class="tw" style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>CLIENTE</th><th>CANAL</th><th>RUTA</th><th class="n">CAMBIOS</th></tr></thead><tbody>
+            ${r.porCliente.map((x) => `<tr><td>${esc(x.cliente)}<div class="dim" style="font-size:11px">${esc(x.cadena)}</div></td><td class="dim">${esc(x.canal || '—')}</td><td class="dim">${esc(x.ruta + ' ' + x.rutaNombre)}</td><td class="n">${n0(x.u)}</td></tr>`).join('')}
+            <tr class="tot"><td>Total</td><td></td><td></td><td class="n">${n0(r.total)}</td></tr></tbody></table></div></div>
         </div>
       </div>`}`;
     S.cambiosR = r;
@@ -958,7 +959,7 @@
           await exportar('Cambios', 'Cambios ' + datos().corteDia + ' ' + S.camb.carga + (hayFiltros() ? ' (filtrado)' : '') + '.xlsx', [
             { nombre: 'Por clave', aoa: [['Clave', 'Cambios', 'Normal', '%']].concat(r.porClave.map((x) => [x.codigo, x.u, x.normal, x.pct == null ? '' : +x.pct.toFixed(2)])).concat([['Total', r.total, r.normal, r.pct == null ? '' : +r.pct.toFixed(2)]]) },
             { nombre: 'Por ruta', aoa: [['Ruta', 'Nombre', 'Cambios', 'Clientes', '% de su venta']].concat(r.porRuta.map((x) => [x.ruta, x.nombre, x.u, x.clientes, x.pct == null ? '' : +x.pct.toFixed(2)])).concat([['Total', '', r.total, r.clientes, r.pct == null ? '' : +r.pct.toFixed(2)]]) },
-            { nombre: 'Por cliente', aoa: [['Cliente', 'Cadena', 'Ruta', 'Nombre ruta', 'Cambios']].concat(r.porCliente.map((x) => [x.cliente, x.cadena, x.ruta, x.rutaNombre, x.u])).concat([['Total', '', '', '', r.total]]) }
+            { nombre: 'Por cliente', aoa: [['Cliente', 'Canal', 'Cadena', 'Ruta', 'Nombre ruta', 'Cambios']].concat(r.porCliente.map((x) => [x.cliente, x.canal || '', x.cadena, x.ruta, x.rutaNombre, x.u])).concat([['Total', '', '', '', '', r.total]]) }
           ], textoFiltros(datos()));
           break;
         }
