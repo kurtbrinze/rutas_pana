@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.15';
+  const VERSION = 'V.2026.16';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -91,7 +91,9 @@
     if (!fs.length) { toast('No hay crudos diarios en Crudos/Despachos diarios.', 'bad'); return; }
     fs.sort((a, b) => b.lastModified - a.lastModified);
     const recientes = fs.filter((f) => f.lastModified >= Date.now() - 20 * 3600000);
-    await cargarArchivos(recientes.length ? recientes : fs.slice(0, 2), true);
+    /* Del más viejo al más nuevo: un crudo reemplaza al de su misma fecha, así
+       el cierre de la tarde queda encima del AM de la mañana y no al revés. */
+    await cargarArchivos((recientes.length ? recientes : fs.slice(0, 2)).reverse(), true);
   }
 
   /* ---------- archivos ---------- */
