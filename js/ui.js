@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.16';
+  const VERSION = 'V.2026.17';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -407,7 +407,7 @@
           <div class="card pad stack">
             <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px" class="muted"><span>Vista previa — así sale la imagen</span>
               <span class="mono dim" style="margin-left:auto">${res.filas.length} rutas · ${res.cols.length} claves con cantidad</span></div>
-            <div class="preview" id="preview">${res.filas.length ? '' : '<div class="empty" style="background:var(--s1);color:var(--tx2)"><b>No hay rutas para esta imagen</b>Revisa en Configuración qué rutas y claves van en la imagen.</div>'}</div>
+            <div class="preview" id="preview" data-rz-no>${res.filas.length ? '' : '<div class="empty" style="background:var(--s1);color:var(--tx2)"><b>No hay rutas para esta imagen</b>Revisa en Configuración qué rutas y claves van en la imagen.</div>'}</div>
           </div>
           <div class="card pad" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
             <h2 style="margin-right:6px">Rutas en esta imagen</h2>
