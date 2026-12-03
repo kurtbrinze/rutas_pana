@@ -9,7 +9,7 @@
 
   function inicial() {
     return {
-      version: 1,
+      version: 1, devDirV: 1,
       rutas: [
         ruta(411, 'DIEGO VELASQUEZ'), ruta(401, 'ESTUARDO ALVAREZ'), ruta(402, 'EULALIO CAMEY'), ruta(408, 'MARCO VASQUEZ'),
         ruta(404, 'MYNOR MARTINEZ'), ruta(400, 'LUIS ALVARADO'), ruta(405, 'LEONEL HERRERA'), ruta(403, 'ARMANDO GARCIA'),
@@ -34,14 +34,16 @@
         clave('S11T', 'S11T', 21, 1), clave('12DCN', 'Domo Cubilete Naranja', '', ''), clave('12MU1', 'Muffin inglés bolsa 12', '', '')
       ],
       cadenas: [
-        { nombre: 'Maxi Despensa', claves: 'MAXI DESPENSA', esSuper: true },
-        { nombre: 'Despensa Familiar', claves: 'DESPENSA', esSuper: true },
-        { nombre: 'La Bodegona', claves: 'BODEGONA', esSuper: true },
-        { nombre: 'La Torre', claves: 'TORRE', esSuper: true },
-        { nombre: 'Walmart', claves: 'WALMART', esSuper: true },
-        { nombre: 'Paiz', claves: 'PAIZ', esSuper: true },
-        { nombre: 'Suma', claves: 'SUMA', esSuper: true },
-        { nombre: 'Super Fresh', claves: 'SUPER FRESH', esSuper: true }
+        { nombre: 'Maxi Despensa', claves: 'MAXI DESPENSA', esSuper: true, devDir: false },
+        { nombre: 'Despensa Familiar', claves: 'DESPENSA', esSuper: true, devDir: false },
+        { nombre: 'La Bodegona', claves: 'BODEGONA', esSuper: true, devDir: true },
+        { nombre: 'La Torre', claves: 'TORRE', esSuper: true, devDir: false },
+        { nombre: 'Unisuper', claves: 'UNISUPER', esSuper: true, devDir: false },
+        { nombre: 'Walmart', claves: 'WALMART', esSuper: true, devDir: false },
+        { nombre: 'Paiz', claves: 'PAIZ', esSuper: true, devDir: false },
+        { nombre: 'Suma', claves: 'SUMA', esSuper: true, devDir: true },
+        { nombre: 'Super Fresh', claves: 'SUPER FRESH', esSuper: true, devDir: true },
+        { nombre: 'Mi Super Utzil', claves: 'UTZIL', esSuper: true, devDir: true }
       ],
       verificadoras: [
         { codigo: '0022', nombre: 'Verificadora 0022', activa: true },
@@ -62,6 +64,14 @@
     const out = Object.assign({}, b, c || {});
     for (const k of ['rutas', 'claves', 'cadenas', 'verificadoras']) if (!Array.isArray(out[k])) out[k] = b[k];
     out.carpetas = Object.assign({}, b.carpetas, (c && c.carpetas) || {});
+    /* Devoluciones directas (v2): cadenas nuevas y la marca de cuáles entran (Walmart, Paiz, Despensa, Maxi, La Torre y Unisuper no). */
+    if ((out.devDirV || 0) < 1) {
+      const nombres = new Set(out.cadenas.map((x) => x.nombre));
+      b.cadenas.forEach((x) => { if (!nombres.has(x.nombre) && (x.nombre === 'Unisuper' || x.nombre === 'Mi Super Utzil')) out.cadenas.push(Object.assign({}, x)); });
+      const def = {}; b.cadenas.forEach((x) => { def[x.nombre] = x.devDir; });
+      out.cadenas = out.cadenas.map((x) => (typeof x.devDir === 'boolean' ? x : Object.assign({}, x, { devDir: def[x.nombre] != null ? def[x.nombre] : true })));
+      out.devDirV = 1;
+    }
     return out;
   }
 

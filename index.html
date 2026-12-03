@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.17';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
+<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.18';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rutas Súper · Resumen Rutas Supermercados</title>
@@ -43,6 +43,7 @@
     <button type="button" data-tab="resumen" class="on">Resumen</button>
     <button type="button" data-tab="cadenas">Cadenas</button>
     <button type="button" data-tab="cambios">Cambios</button>
+    <button type="button" data-tab="devdir">Devoluciones directas</button>
     <button type="button" data-tab="verif">Verificación</button>
     <button type="button" data-tab="fill">Fill Rate</button>
     <button type="button" data-tab="hist">Historial</button>
@@ -65,6 +66,7 @@
   <section class="view on" id="v-resumen"></section>
   <section class="view" id="v-cadenas"></section>
   <section class="view" id="v-cambios"></section>
+  <section class="view" id="v-devdir"></section>
   <section class="view" id="v-verif"></section>
   <section class="view" id="v-fill"></section>
   <section class="view" id="v-hist"></section>
@@ -82,6 +84,7 @@
 <script src="js/imagen.js"></script>
 <script src="js/carpetas.js"></script>
 <script src="js/fillrate.js"></script>
+<script src="js/devdir.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
