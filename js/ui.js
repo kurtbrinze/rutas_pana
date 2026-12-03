@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.17';
+  const VERSION = 'V.2026.18';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -826,10 +826,11 @@
       titulo = 'Cadenas de supermercado'; ayuda = 'Se reconocen por palabras en el nombre del cliente, separadas por coma. La primera regla que coincide gana: deja las más específicas arriba.';
       const cuenta = {};
       if (S.est) { const vistos = {}; S.est.lineas.forEach((l) => { if (l.cad) { (vistos[l.cad.nombre] = vistos[l.cad.nombre] || new Set()).add(l.clienteNombre); } }); Object.keys(vistos).forEach((k) => { cuenta[k] = vistos[k].size; }); }
-      cuerpo = `<table class="t cfg"><thead><tr><th>PRIORIDAD</th><th>CADENA</th><th>PALABRAS CLAVE</th><th class="n">CLIENTES EN EL CRUDO</th><th>ES SUPERMERCADO</th><th></th></tr></thead><tbody>
+      cuerpo = `<table class="t cfg"><thead><tr><th>PRIORIDAD</th><th>CADENA</th><th>PALABRAS CLAVE</th><th class="n">CLIENTES EN EL CRUDO</th><th>ES SUPERMERCADO</th><th title="Entra en Devoluciones directas">DEV. DIRECTAS</th><th></th></tr></thead><tbody>
         ${cfg.cadenas.map((c, i) => `<tr><td>${mover('cadenas', i)}</td><td>${inp('cadenas', i, 'nombre', c.nombre)}</td><td>${inp('cadenas', i, 'claves', c.claves, 'PALABRA, OTRA PALABRA')}</td>
           <td class="n">${S.est ? (cuenta[c.nombre] || 0) : '—'}</td>
-          <td>${sw(c.esSuper, `data-act="toggle" data-sec="cadenas" data-i="${i}" data-k="esSuper" aria-label="${esc(c.nombre)} es supermercado"`)}</td><td>${borrar('cadenas', i)}</td></tr>`).join('')}
+          <td>${sw(c.esSuper, `data-act="toggle" data-sec="cadenas" data-i="${i}" data-k="esSuper" aria-label="${esc(c.nombre)} es supermercado"`)}</td>
+          <td>${sw(c.devDir !== false, `data-act="toggle" data-sec="cadenas" data-i="${i}" data-k="devDir" aria-label="${esc(c.nombre)} entra en Devoluciones directas"`)}</td><td>${borrar('cadenas', i)}</td></tr>`).join('')}
       </tbody></table>`;
     } else if (s === 'verificadoras') {
       titulo = 'Verificadoras'; ayuda = 'El crudo solo trae el código de usuario (Verificado Usuario). Ponle nombre a cada código.';
@@ -906,16 +907,18 @@
       } catch (_) { /* sin permiso: se queda la barra para elegir */ }
     }
     if (t === 'fill') { window.FillRate.abrir(); return; }
+    if (t === 'devdir') { window.DevDir.abrir(); return; }
     pintar();
   }
   function pintar() {
-    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig, fill: () => window.FillRate.pintar() })[S.tab]();
+    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig, fill: () => window.FillRate.pintar(), devdir: () => window.DevDir.pintar() })[S.tab]();
   }
 
   async function onClick(e) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (/^fr/.test(a) && window.FillRate.clic(a, b.dataset.v)) return;
+    if (/^dd/.test(a) && window.DevDir.clic(a, b.dataset.v)) return;
     try {
       switch (a) {
         case 'abrir': $('#fileInput').click(); break;
@@ -1039,6 +1042,7 @@
   async function onChange(e) {
     const t = e.target;
     if (t.matches('[data-fr]')) { window.FillRate.cambio(t); return; }
+    if (t.matches('[data-dd]')) { window.DevDir.cambio(t); return; }
     if (t.matches('[data-fk]')) {
       const set = S.filtros[t.dataset.fk];
       t.checked ? set.add(t.value) : set.delete(t.value);
@@ -1098,6 +1102,7 @@
   function iniciar() {
     $('#ver').textContent = VERSION;
     window.FillRate.iniciar({ carpetaCrudos, toast, exportar, archivos: () => S.archivos });
+    window.DevDir.iniciar({ dirCierres, toast, exportar, cfg: () => cfg });
     instalacion();
     leerSesion().then((ses) => {
       if (!ses || !ses.archivos || !ses.archivos.length || S.archivos.length) return;
