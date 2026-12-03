@@ -424,7 +424,10 @@
       const serie = porFecha.map((t) => t[c] || 0);
       const prom = serie.reduce((a, b) => a + b, 0) / (serie.length || 1);
       const ult = serie[serie.length - 1] || 0;
-      const par = ux[c] && +ux[c].parrilla ? Math.ceil(prom / +ux[c].parrilla) : null;
+      /* Bolsas por parrilla: manda la tabla madre del Centro de Control; si no, la de Ajustes. */
+      let cap = 0; try { cap = (window.RZRend && RZRend.bxp(c)) || 0; } catch (_) {}
+      if (!cap && ux[c]) cap = +ux[c].parrilla || 0;
+      const par = cap ? Math.ceil(prom / cap) : null;
       return { codigo: c, prom: Math.round(prom), ult, tend: prom ? (ult - prom) / prom * 100 : null, parrillas: par, serie };
     }).filter((x) => x.prom > 0).sort((a, b) => b.prom - a.prom);
     return { fechas, filas };

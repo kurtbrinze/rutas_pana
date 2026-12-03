@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.18';
+  const VERSION = 'V.2026.19';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -814,7 +814,7 @@
           <td>${sw(r.enImagen, `data-act="toggle" data-sec="rutas" data-i="${i}" data-k="enImagen" aria-label="Ruta ${esc(r.ruta)} en la imagen"`)}</td><td>${borrar('rutas', i)}</td></tr>`).join('')}
       </tbody></table>`;
     } else if (s === 'claves') {
-      titulo = 'Claves de producto'; ayuda = 'Columnas de la imagen en este orden. Las unidades por parrilla y bolsa se usan en el pronóstico.';
+      titulo = 'Claves de producto'; ayuda = 'Columnas de la imagen en este orden. Las bolsas por parrilla del pronóstico vienen de la tabla madre del Centro de Control (Rendimientos y capacidades); la columna de aquí solo se usa si la clave no está allá.';
       cuerpo = `<table class="t cfg"><thead><tr><th>ORDEN</th><th>CLAVE</th><th>DESCRIPCIÓN</th><th>U / PARRILLA</th><th>U / BOLSA</th><th>EN LA IMAGEN</th><th></th></tr></thead><tbody>
         ${cfg.claves.map((c, i) => `<tr><td>${mover('claves', i)}</td><td style="width:110px">${inp('claves', i, 'codigo', c.codigo, '', 'style="width:96px;min-width:0" class="mono"')}</td>
           <td>${inp('claves', i, 'descripcion', c.descripcion)}</td>
