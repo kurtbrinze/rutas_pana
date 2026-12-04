@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.20';
+  const VERSION = 'V.2026.21';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -195,7 +195,7 @@
       try { ind.dias[m[1]] = C.indiceDia(await K.leerJSON(dir, n)); } catch (_) {}
     }
     await K.escribir(dir, '_indice.json', JSON.stringify(ind));
-    S.hist.indice = ind;
+    S.hist.indice = ind; publicarProm(ind);
     return ind;
   }
 
@@ -264,7 +264,7 @@
     const ind = await leerIndice(dir);
     ind.dias[foto.dia] = C.indiceDia(foto);
     await K.escribir(dir, '_indice.json', JSON.stringify(ind));
-    S.hist.indice = ind; S.cierres.lista = null; delete S.cierres.cache[foto.dia];
+    S.hist.indice = ind; S.cierres.lista = null; delete S.cierres.cache[foto.dia]; publicarProm(S.hist.indice);
     if (cfg.carpetas.copiarCrudos) {
       try {
         const bk = await K.obtener('backup');
@@ -285,7 +285,29 @@
       corteDia: E.corteDia, corteHora: C.hora(E.corteMin), am: E.hayAM ? tot('AM') : null, pm: E.hayPM ? tot('PM') : null,
       cambios: C.cambios(E, cfg, 'Todo').total, sinVerif: d.sinVerifLineas } };
     try { localStorage.setItem('cc.insight.rutas', JSON.stringify(ultimoInsight)); } catch (_) {}
+    /* Para Control de Producción (tarjeta 5HD2): lo que salió hoy por código, en la carga AM y en la PM. */
+    try {
+      const am = {}, pm = {};
+      E.lineas.forEach((l) => { const m = l.clase === 'AM' ? am : l.clase === 'PM' ? pm : null; if (m && l.codigo) m[l.codigo] = (m[l.codigo] || 0) + (Number(l.cantidad) || 0); });
+      localStorage.setItem('rz.rutas.hoy', JSON.stringify({ v: 1, dia: E.corteDia, pmFecha: E.pmFecha || '', hayAM: E.hayAM, hayPM: E.hayPM, am, pm, ts: Date.now() }));
+    } catch (_) {}
     try { if (window.parent !== window) window.parent.postMessage({ tipo: 'cc:insight', id: 'rutas', insight: ultimoInsight }, '*'); } catch (_) {}
+  }
+  /* Promedio por día de la semana (últimas 4 semanas con cierre) de las cargas AM y PM por código,
+     para Control de Producción cuando todavía no hay crudo del día. Sale del índice de cierres. */
+  function publicarProm(ind) {
+    try {
+      if (!ind || !ind.dias) return;
+      const porDow = {};
+      Object.keys(ind.dias).sort().reverse().forEach((dia) => {
+        const w = new Date(dia + 'T12:00:00').getDay(), x = (porDow[w] = porDow[w] || { n: 0, am: {}, pm: {} });
+        if (x.n >= 4) return;
+        x.n++;
+        (ind.dias[dia].agg || []).forEach(([cl, , cod, u]) => { const m = cl === 'AM' ? x.am : cl === 'PM' ? x.pm : null; if (m) m[cod] = (m[cod] || 0) + (Number(u) || 0); });
+      });
+      Object.values(porDow).forEach((x) => ['am', 'pm'].forEach((k) => Object.keys(x[k]).forEach((c) => { x[k][c] = Math.round(x[k][c] / x.n * 10) / 10; })));
+      localStorage.setItem('rz.rutas.promDow', JSON.stringify({ v: 1, semanas: 4, actualizado: Date.now(), dow: porDow }));
+    } catch (_) {}
   }
   function reiniciar() {
     S.archivos = []; S.est = null; S.canvas = null; S.turno = 'AM';
@@ -645,7 +667,7 @@
   async function leerHistorial(pedir) {
     const dir = await dirCierres(pedir);
     if (!dir) return false;
-    S.hist.indice = await leerIndice(dir);
+    S.hist.indice = await leerIndice(dir); publicarProm(S.hist.indice);
     return true;
   }
   function graficaSVG(pts) {
@@ -715,7 +737,7 @@
     if (cfg.carpetas.copiarCrudos && P.archivo.file) {
       try { const bk = await K.obtener('backup'); if (bk) { const cd = await K.subcarpeta(bk, 'Crudos/historico'); await K.escribir(cd, P.archivo.nombre, P.archivo.file); } } catch (_) {}
     }
-    S.hist.indice = ind; S.cierres.lista = null; S.hist.pre = null;
+    S.hist.indice = ind; S.cierres.lista = null; S.hist.pre = null; publicarProm(S.hist.indice);
     toast(sel.length + ' cierres guardados en el historial.', 'ok');
     vHist();
   }
@@ -1104,6 +1126,7 @@
     window.FillRate.iniciar({ carpetaCrudos, toast, exportar, archivos: () => S.archivos });
     window.DevDir.iniciar({ dirCierres, toast, exportar, cfg: () => cfg });
     instalacion();
+    leerHistorial(false).catch(() => {});
     leerSesion().then((ses) => {
       if (!ses || !ses.archivos || !ses.archivos.length || S.archivos.length) return;
       S.archivos = ses.archivos; S.modo = ses.modo || 'whatsapp'; S.solo = !!ses.solo;
