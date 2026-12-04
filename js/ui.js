@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.19';
+  const VERSION = 'V.2026.20';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -374,7 +374,7 @@
           <div class="card pad stack">
             <h2>Tipo de carga</h2>
             <div class="seg full" role="group" aria-label="Tipo de carga">
-              <button type="button" data-act="modo" data-v="whatsapp" class="${S.modo === 'whatsapp' ? 'on' : ''}">Corte para WhatsApp</button>
+              <button type="button" data-act="modo" data-v="whatsapp" class="${S.modo === 'whatsapp' ? 'on' : ''}">Corte para compartir</button>
               <button type="button" data-act="modo" data-v="cierre" class="${S.modo === 'cierre' ? 'on' : ''}">Cierre del día</button>
             </div>
             <p class="dim" style="margin:0;font-size:12px;line-height:1.5">${S.modo === 'whatsapp' ? 'Solo para armar y mandar la imagen. No se guarda nada.' : 'Se guarda como el registro del día en Hx\\Cierres y alimenta Cadenas, Cambios, Verificación e Historial.'}</p>
@@ -400,7 +400,7 @@
             <div class="seg" role="tablist" aria-label="Turno">${tabs.map(([t, l]) => `<button type="button" role="tab" data-act="turno" data-v="${t}" class="${S.turno === t ? 'on' : ''}">${l}</button>`).join('')}</div>
             <div class="right">
               ${S.modo === 'cierre' ? `<button type="button" class="btn pri" data-act="cierre">${ico.save} Guardar cierre del ${esc(fechaTxt(E.corteDia))}</button>
-              <button type="button" class="btn" data-act="whatsapp">${ico.wa} Enviar por WhatsApp</button>` : `<button type="button" class="btn pri" data-act="whatsapp">${ico.wa} Enviar por WhatsApp</button>`}
+              <button type="button" class="btn" data-act="whatsapp">${ico.wa} Compartir</button>` : `<button type="button" class="btn pri" data-act="whatsapp">${ico.wa} Compartir</button>`}
               <button type="button" class="btn" data-act="descargar">${ico.down} Descargar imagen</button>
             </div>
           </div>
