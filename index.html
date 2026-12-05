@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.21';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
+<script>/* Versión de la app: el Centro de Control la muestra junto al nombre. */(function(){var V='V.2026.22';function m(){try{if(parent!==window)parent.postMessage({tipo:'cc:version',version:V},'*')}catch(_){}}addEventListener('message',function(e){if(e.data&&(e.data.tipo==='cc:pedirVersion'||e.data.tipo==='cc:mostrar'))m()});if(document.readyState==='loading')addEventListener('DOMContentLoaded',m);else m();})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rutas Súper · Resumen Rutas Supermercados</title>
@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="https://centrocontrolpana.vercel.app/tema/rinze-tema.css">
 <script src="https://centrocontrolpana.vercel.app/tema/rz-tablas.js" defer></script>
 <script src="https://centrocontrolpana.vercel.app/tema/rz-rend.js"></script>
+<script src="https://centrocontrolpana.vercel.app/tema/rz-temporadas.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -85,6 +86,7 @@
 <script src="js/imagen.js"></script>
 <script src="js/carpetas.js"></script>
 <script src="js/fillrate.js"></script>
+<script src="js/temporada.js"></script>
 <script src="js/devdir.js"></script>
 <script src="js/ui.js"></script>
 </body>
