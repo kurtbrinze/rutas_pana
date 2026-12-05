@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.21';
+  const VERSION = 'V.2026.22';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -335,6 +335,15 @@
   }
 
   /* ================= RESUMEN ================= */
+  /* Aviso de temporada (app Temporadas del Centro): el día de carga, por vendedor. */
+  function tempHTML() {
+    if (!window.TempRutas || !window.RZTemp) return '';
+    const hoy = new Date(), p = (x) => String(x).padStart(2, '0');
+    const dia = S.est ? S.est.corteDia : hoy.getFullYear() + '-' + p(hoy.getMonth() + 1) + '-' + p(hoy.getDate());
+    try { return window.TempRutas.html(dia, cfg, S.est); } catch (e) { return `<div class="info warn">Temporada: ${esc(e.message || e)}</div>`; }
+  }
+  window.addEventListener('rz-temp-cambio', () => { if (S.tab === 'resumen') pintar(); });
+
   function vResumen() {
     const v = $('#v-resumen');
     if (!S.est) {
@@ -347,7 +356,7 @@
           </button>
           ${S.hayCrudos ? '<button type="button" class="btn sm" data-act="traerCrudos" style="margin-top:10px">Traer los de Crudos (Documentos)</button>' : ''}
           <p class="dim" style="font-size:12px;line-height:1.6;margin:14px 4px 0">La app reconoce cada archivo por la columna Fecha. Lo verificado hoy es AM, el crudo de mañana es PM y lo verificado ayer (la carga PM de ayer) no se vuelve a reportar.</p>
-        </div>`;
+        </div>${tempHTML() ? `<div style="max-width:1100px;margin:0 auto">${tempHTML()}</div>` : ''}`;
       return;
     }
     const E = S.est, d = C.deteccion(E, cfg);
@@ -418,6 +427,7 @@
           </div>
         </aside>
         <div class="mainc">
+          ${tempHTML()}
           <div class="bar" style="margin:0">
             <div class="seg" role="tablist" aria-label="Turno">${tabs.map(([t, l]) => `<button type="button" role="tab" data-act="turno" data-v="${t}" class="${S.turno === t ? 'on' : ''}">${l}</button>`).join('')}</div>
             <div class="right">
