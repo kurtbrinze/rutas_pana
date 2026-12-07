@@ -93,7 +93,7 @@
       const claves = c.claves || [];
       /* Solo se comparan las claves de temporada (las de programa propio, p. ej. MG4D/MGND): las demás
          también van en el pedido normal de la tienda y el crudo las trae juntas. */
-      const tt = T.porId(c.id), compara = new Set((tt.programadas || []).length ? tt.programadas : claves);
+      const tt = T.porId(c.id), prs = T.programadasPlanta ? T.programadasPlanta() : (tt.programadas || []), compara = new Set(prs.length ? prs.filter((x) => claves.includes(x)) : claves);
       const bloques = c.rutas.map((g) => {
         const ruta = rutaDe(g.ruta, cfg, lineas);
         const cmp = ruta && lineas ? comparar(g, T.porId(c.id), ruta, lineas) : null;
