@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.23';
+  const VERSION = 'V.2026.24';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -938,18 +938,16 @@
         if (L && L.length) await abrirCierre(L[L.length - 1], false);
       } catch (_) { /* sin permiso: se queda la barra para elegir */ }
     }
-    if (t === 'fill') { window.FillRate.abrir(); return; }
     if (t === 'devdir') { window.DevDir.abrir(); return; }
     pintar();
   }
   function pintar() {
-    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig, fill: () => window.FillRate.pintar(), devdir: () => window.DevDir.pintar() })[S.tab]();
+    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig, devdir: () => window.DevDir.pintar() })[S.tab]();
   }
 
   async function onClick(e) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
-    if (/^fr/.test(a) && window.FillRate.clic(a, b.dataset.v)) return;
     if (/^dd/.test(a) && window.DevDir.clic(a, b.dataset.v)) return;
     try {
       switch (a) {
@@ -1073,7 +1071,6 @@
 
   async function onChange(e) {
     const t = e.target;
-    if (t.matches('[data-fr]')) { window.FillRate.cambio(t); return; }
     if (t.matches('[data-dd]')) { window.DevDir.cambio(t); return; }
     if (t.matches('[data-fk]')) {
       const set = S.filtros[t.dataset.fk];
@@ -1133,7 +1130,6 @@
 
   function iniciar() {
     $('#ver').textContent = VERSION;
-    window.FillRate.iniciar({ carpetaCrudos, toast, exportar, archivos: () => S.archivos });
     window.DevDir.iniciar({ dirCierres, toast, exportar, cfg: () => cfg });
     instalacion();
     leerHistorial(false).catch(() => {});
