@@ -272,6 +272,17 @@
       } catch (_) { /* el respaldo de crudos es opcional */ }
     }
     toast('Cierre del ' + fechaTxt(E.corteDia) + ' guardado en Hx\\Cierres\\' + nombre, 'ok');
+    enviarATemporadas(E);
+  }
+  /* Lo despachado de las claves de temporada pasa a Temporadas › Programado vs enviado (RZEnviado, con nube).
+     Van el día del cierre completo (AM de hoy + PM de ayer) y la carga PM de hoy (la fecha de mañana). */
+  function enviarATemporadas(E) {
+    try {
+      if (!window.RZEnviado || !window.RZTemp || !window.RZTemp.todas().length) return;
+      const r = window.RZEnviado.agregarLineas(E.lineas.map((l) => ({ fecha: l.fecha, cliente: l.cliente, nombre: l.clienteNombre, ruta: l.ruta, rutaNombre: l.rutaNombre,
+        codigo: l.codigo, cantidad: l.cantidad, tipo: l.tipo, verif: l.verif ? l.verif.d : '' })), 'Cierre ' + E.corteDia, { origen: 'Resumen Rutas', soloFechas: [E.corteDia, E.pmFecha] });
+      if (r.usadas) toast('Temporadas: ' + r.usadas + ' líneas de claves de temporada pasaron a Programado vs enviado.', 'ok');
+    } catch (e) { toast('No se pudo pasar el cierre a Temporadas: ' + (e.message || e), 'bad'); }
   }
 
   /* Resumen del día para la tarjeta del Centro de Control ({ v, app, actualizado, datos }).
