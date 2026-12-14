@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.24';
+  const VERSION = 'V.2026.26';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -438,7 +438,6 @@
           </div>
         </aside>
         <div class="mainc">
-          ${tempHTML()}
           <div class="bar" style="margin:0">
             <div class="seg" role="tablist" aria-label="Turno">${tabs.map(([t, l]) => `<button type="button" role="tab" data-act="turno" data-v="${t}" class="${S.turno === t ? 'on' : ''}">${l}</button>`).join('')}</div>
             <div class="right">
@@ -452,6 +451,7 @@
               <span class="mono dim" style="margin-left:auto">${res.filas.length} rutas · ${res.cols.length} claves con cantidad</span></div>
             <div class="preview" id="preview" data-rz-no>${res.filas.length ? '' : '<div class="empty" style="background:var(--s1);color:var(--tx2)"><b>No hay rutas para esta imagen</b>Revisa en Configuración qué rutas y claves van en la imagen.</div>'}</div>
           </div>
+          ${tempHTML() /* la tabla que se comparte va siempre arriba; lo de temporada, debajo */}
           <div class="card pad" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
             <h2 style="margin-right:6px">Rutas en esta imagen</h2>
             <div class="chips">${res.filas.map((f) => `<span class="chip"><b>${esc(f.ruta)}</b>${esc(f.nombre)}</span>`).join('')}</div>
