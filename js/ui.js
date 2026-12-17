@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.26';
+  const VERSION = 'V.2026.27';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -950,16 +950,18 @@
       } catch (_) { /* sin permiso: se queda la barra para elegir */ }
     }
     if (t === 'devdir') { window.DevDir.abrir(); return; }
+    if (t === 'plan') { window.Planograma.abrir(); return; }
     pintar();
   }
   function pintar() {
-    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig, devdir: () => window.DevDir.pintar() })[S.tab]();
+    ({ resumen: vResumen, cadenas: vCadenas, cambios: vCambios, verif: vVerif, hist: vHist, config: vConfig, devdir: () => window.DevDir.pintar(), plan: () => window.Planograma.pintar() })[S.tab]();
   }
 
   async function onClick(e) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (/^dd/.test(a) && window.DevDir.clic(a, b.dataset.v)) return;
+    if (/^pg/.test(a) && window.Planograma.clic(a, b.dataset.v)) return;
     try {
       switch (a) {
         case 'abrir': $('#fileInput').click(); break;
@@ -1083,6 +1085,7 @@
   async function onChange(e) {
     const t = e.target;
     if (t.matches('[data-dd]')) { window.DevDir.cambio(t); return; }
+    if (t.matches('[data-pg],[data-pgsel]')) { window.Planograma.cambio(t); return; }
     if (t.matches('[data-fk]')) {
       const set = S.filtros[t.dataset.fk];
       t.checked ? set.add(t.value) : set.delete(t.value);
@@ -1142,6 +1145,7 @@
   function iniciar() {
     $('#ver').textContent = VERSION;
     window.DevDir.iniciar({ dirCierres, toast, exportar, cfg: () => cfg });
+    window.Planograma.iniciar({ dirCierres, toast, cfg: () => cfg });
     instalacion();
     leerHistorial(false).catch(() => {});
     leerSesion().then((ses) => {
