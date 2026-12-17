@@ -183,3 +183,52 @@ table.t td{height:var(--rz-fila,44px)}
 /* Fill Rate */
 #v-fill input[type=date],#v-fill input[type=number]{height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--line2);background:var(--s1);color:var(--tx);font:inherit;font-size:13px;color-scheme:dark}
 :root[data-tema=claro] #v-fill input[type=date],#v-fill input[type=number]{color-scheme:light}
+
+/* Planograma · hojas de levantamiento */
+.pglay{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:16px;align-items:start}
+@media (max-width:1000px){.pglay{grid-template-columns:1fr}}
+.pglay td.wr{white-space:normal}
+.pglay .lnk{background:none;border:0;padding:0;color:var(--tx);text-align:left;font-size:13px}
+.pglay .lnk:hover{text-decoration:underline}
+.pglay tr.pgon td{background:color-mix(in srgb,var(--rz-tx,#F3F4F6) 6%,transparent)}
+.pgprev{overflow:hidden}
+.pgpapel{background:#fff;color:#111;padding:18px;overflow:auto;max-height:calc(100vh - 220px)}
+/* La hoja (pantalla e impresión), siempre negro sobre blanco */
+.pgh{font-family:Inter,Arial,sans-serif;color:#111;background:#fff}
+.pgh header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid #111;padding-bottom:4px}
+.pgh h1{margin:0;font-size:15px;letter-spacing:.04em}
+.pgh h2{margin:2px 0 0;font-size:13px;font-weight:600}
+.pgh .cod{text-align:right;font-size:10px;line-height:1.3}
+.pgh .cod b{display:block;font-family:'JetBrains Mono',monospace;font-size:14px}
+.pgh .pgf{display:flex;gap:22px;flex-wrap:wrap;font-size:11px;margin:8px 0 4px}
+.pgh .pgi{font-size:9.5px;line-height:1.35;margin:0 0 6px;color:#333}
+.pgh .mk,.pgt td.na{background:repeating-linear-gradient(135deg,#d4d4d4 0 2px,#f1f1f1 2px 5px)}
+.pgh .mk{display:inline-block;width:14px;height:9px;border:1px solid #888;vertical-align:-1px}
+.pgt{width:100%;border-collapse:collapse;margin:8px 0 10px;font-size:10px;table-layout:fixed;page-break-inside:auto}
+.pgt thead{display:table-header-group}
+.pgt tr{page-break-inside:avoid}
+.pgt th,.pgt td{border:1px solid #555;padding:2px 3px;color:#111}
+.pgt th{background:#ececec;font-weight:600;text-align:center}
+.pgt th.cad{background:#111;color:#fff;text-align:left;font-size:11px;padding:3px 6px;letter-spacing:.03em}
+.pgt th.cad span{font-weight:400;color:#ccc}
+.pgt th.ck b{display:block;font-size:10.5px}
+.pgt th.ck small{display:block;font-weight:400;font-size:7.5px;line-height:1.1;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pgt th.sb{font-size:8px;font-weight:500;padding:1px}
+.pgt col.cid{width:50px}.pgt col.cfm{width:66px}.pgt col.cnm{width:160px}
+.pgt .id{text-align:center;font-family:'JetBrains Mono',monospace}
+.pgt .fm{width:62px;font-size:9px}
+.pgt .nm{width:150px;font-size:9.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pgt .nm i{color:#666;font-size:8px}
+.pgt td{height:24px}
+.pgt td.cc{width:auto}
+.pgt td.nv,.pgt th.nv{border-right:2px solid #111}
+.pgt tr.bl td{background:#fff}
+#pgPrint{display:none}
+@media print{
+  @page{size:letter landscape;margin:8mm}
+  html.pg-imprimiendo body>*:not(#pgPrint){display:none!important}
+  html.pg-imprimiendo #pgPrint{display:block}
+  html.pg-imprimiendo,html.pg-imprimiendo body{background:#fff!important}
+  #pgPrint .pgh{page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #pgPrint .pgh:last-child{page-break-after:auto}
+}
