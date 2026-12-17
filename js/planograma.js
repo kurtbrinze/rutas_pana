@@ -105,8 +105,12 @@
     });
     const enImg = new Set(cfg.rutas.filter((r) => r.enImagen).map((r) => r.ruta));
     const ordenRuta = {}; cfg.rutas.forEach((r, i) => { ordenRuta[r.ruta] = i; });
-    const rutas = [...porRuta.entries()].map(([ruta, ts]) => {
+    const fuera = new Set(lsGet('rutas.pgSinCadenas', []) || []);
+    const cadenas = Object.keys(clavesCad).sort((a, b) => (ordenCad[a] ?? 99) - (ordenCad[b] ?? 99))
+      .map((c) => ({ nombre: c, tiendas: [...T.values()].filter((t) => t.cad === c).length, on: !fuera.has(c) }));
+    const rutas = [...porRuta.entries()].map(([ruta, todas]) => {
       const cads = {};
+      const ts = todas.filter((t) => !fuera.has(t.cad));
       ts.forEach((t) => { (cads[t.cad] = cads[t.cad] || []).push(t); });
       const tablas = Object.keys(cads).sort((a, b) => (ordenCad[a] ?? 99) - (ordenCad[b] ?? 99)).map((cad) => {
         const filas = cads[cad].sort((a, b) => (+a.str || 1e9) - (+b.str || 1e9) || a.nom.localeCompare(b.nom));
@@ -114,8 +118,8 @@
         return { cadena: cad, usaStr, claves: clavesCad[cad], filas: filas.map((t) => ({ cli: t.cli, id: usaStr && t.str ? t.str : t.cli, formato: t.formato, nombre: t.nom, tiene: Object.keys(t.claves), otras: t.otras })) };
       });
       return { ruta, nombre: nomRuta[ruta] || '', tiendas: ts.length, tablas, preSel: enImg.has(ruta) };
-    }).sort((a, b) => (ordenRuta[a.ruta] ?? 999) - (ordenRuta[b.ruta] ?? 999) || a.ruta.localeCompare(b.ruta));
-    return { rutas, desc: descClave, desde: P.dias[0].dia, hasta: P.dias[P.dias.length - 1].dia };
+    }).filter((r) => r.tiendas).sort((a, b) => (ordenRuta[a.ruta] ?? 999) - (ordenRuta[b.ruta] ?? 999) || a.ruta.localeCompare(b.ruta));
+    return { rutas, cadenas, desc: descClave, desde: P.dias[0].dia, hasta: P.dias[P.dias.length - 1].dia };
   }
 
   /* ---------- hoja (HTML para pantalla e impresión) ---------- */
@@ -157,8 +161,12 @@
     const creado = new Date().toISOString();
     rs.forEach((r) => {
       const id = idHoja(r.ruta);
+      const nuevas = r.tablas.map((tb) => ({ cadena: tb.cadena, usaStr: tb.usaStr, claves: tb.claves, filas: tb.filas.map((f) => ({ cli: f.cli, id: f.id, formato: f.formato, nombre: f.nombre, tiene: f.tiene })) }));
+      /* Si ese mismo día ya se imprimió la hoja de la ruta con otras cadenas, se juntan (la captura usa el mismo código). */
+      const previas = todas[id] ? todas[id].tablas.filter((tb) => !nuevas.some((n) => n.cadena === tb.cadena)) : [];
+      const orden = {}; (H.cfg().cadenas || []).forEach((c, i) => { orden[c.nombre] = i; });
       todas[id] = { id, ruta: r.ruta, nombre: r.nombre, creado, semanas: P.semanas, desde: M.desde, hasta: M.hasta,
-        tablas: r.tablas.map((tb) => ({ cadena: tb.cadena, usaStr: tb.usaStr, claves: tb.claves, filas: tb.filas.map((f) => ({ cli: f.cli, id: f.id, formato: f.formato, nombre: f.nombre, tiene: f.tiene })) })) };
+        tablas: previas.concat(nuevas).sort((a, b) => (orden[a.cadena] ?? 99) - (orden[b.cadena] ?? 99)) };
     });
     lsSet('rutas.planograma.hojas', todas);
     try {
@@ -193,6 +201,10 @@
     if (!P.dias) { v.innerHTML = top + `<div class="card empty"><b>Hojas de levantamiento de planograma</b>${esc(P.info || 'Lee los cierres guardados en Hx\\Cierres para armar una hoja por ruta.')}<br><br><button type="button" class="btn pri" data-act="pgLeer" ${P.cargando ? 'disabled' : ''}>Leer cierres</button></div>`; return; }
     const M = modelo();
     if (!M || !M.rutas.length) { v.innerHTML = top + `<div class="card empty"><b>Sin tiendas de supermercado</b>${esc(P.info)}</div>`; return; }
+    const chips = `<div class="card pad pgcads"><span class="fld" style="margin:0">Cadenas en las hojas</span>
+        ${M.cadenas.map((c) => `<label class="chk"><input type="checkbox" data-pgcad="${esc(c.nombre)}" ${c.on ? 'checked' : ''}> ${esc(c.nombre)} <span class="dim">${c.tiendas}</span></label>`).join('')}
+        <button type="button" class="btn sm ghost" data-act="pgCadTodas">Todas</button><button type="button" class="btn sm ghost" data-act="pgCadNinguna">Ninguna</button></div>`;
+    if (!M.rutas.length) { v.innerHTML = top + chips + `<div class="card empty"><b>Ninguna cadena marcada</b>Marca al menos una cadena para armar las hojas.</div>`; return; }
     if (!P.sel) P.sel = new Set(M.rutas.filter((r) => r.preSel).map((r) => r.ruta));
     if (!P.ver || !M.rutas.some((r) => r.ruta === P.ver)) P.ver = (M.rutas.find((r) => P.sel.has(r.ruta)) || M.rutas[0]).ruta;
     const R = M.rutas.find((r) => r.ruta === P.ver);
@@ -201,7 +213,7 @@
         <td><input type="checkbox" data-pgsel="${esc(r.ruta)}" ${P.sel.has(r.ruta) ? 'checked' : ''}></td>
         <td class="wr"><button type="button" class="lnk" data-act="pgVer" data-v="${esc(r.ruta)}"><b>${esc(r.ruta)}</b> ${esc(r.nombre)}</button>${r.preSel ? '' : ' <span class="dim">(fuera del resumen)</span>'}</td>
         <td class="n">${r.tablas.length}</td><td class="n">${n0(r.tiendas)}</td></tr>`).join('');
-    v.innerHTML = top + `<div class="pglay">
+    v.innerHTML = top + chips + `<div class="pglay">
       <div class="card"><div class="hd"><h3>Rutas</h3><span class="note">${esc(P.info)}</span></div>
         <div class="scroll"><table class="t"><thead><tr><th></th><th>Ruta</th><th class="n">Cadenas</th><th class="n">Tiendas</th></tr></thead><tbody>${lista}</tbody></table></div>
         <div style="padding:14px 18px;display:flex;flex-direction:column;gap:8px">
@@ -528,6 +540,8 @@
       case 'pgSub': P.sub = val; pintar(); return true;
       case 'pgLeer': cargar(true); return true;
       case 'pgVer': P.ver = val; pintar(); return true;
+      case 'pgCadTodas': lsSet('rutas.pgSinCadenas', []); pintarQuieto(); return true;
+      case 'pgCadNinguna': { const M = modelo(); if (M) lsSet('rutas.pgSinCadenas', M.cadenas.map((c) => c.nombre)); pintarQuieto(); return true; }
       case 'pgImprimir': { const M = modelo(); if (M) imprimir(M.rutas.filter((r) => P.sel.has(r.ruta)), M); return true; }
       case 'pgImprimirUna': { const M = modelo(); if (M) imprimir(M.rutas.filter((r) => r.ruta === P.ver), M); return true; }
       default: return clicExtra(a, val);
@@ -535,11 +549,17 @@
     return false;
   }
   function cambio(t) {
+    if (t.matches('[data-pgcad]')) {
+      const f = new Set(lsGet('rutas.pgSinCadenas', []) || []);
+      t.checked ? f.delete(t.dataset.pgcad) : f.add(t.dataset.pgcad);
+      lsSet('rutas.pgSinCadenas', [...f]); pintarQuieto(); return true;
+    }
     if (t.matches('[data-pgsel]')) { t.checked ? P.sel.add(t.dataset.pgsel) : P.sel.delete(t.dataset.pgsel); pintar(); return true; }
     if (cambioExtra(t)) return true;
     if (t.matches('[data-pg=semanas]')) { P.semanas = +t.value; lsSet('rutas.pgSemanas', P.semanas); P.sel = null; cargar(true); return true; }
     return false;
   }
+  function pintarQuieto() { const y = window.scrollY; pintar(); window.scrollTo(0, y); }
   function abrir() { if (!P.dias && !P.cargando) cargar(false); else pintar(); }
   function iniciar(h) { H = h; eventosExtra(); }
 

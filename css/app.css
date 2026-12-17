@@ -257,3 +257,4 @@ table.pgcap .lnk{background:none;border:0;color:var(--tx3);padding:0 2px}
 .pgk small{font-size:12px;color:var(--tx2)}
 .pgest{white-space:nowrap;font-weight:600}
 #v-plan .scroll{overflow-x:auto;max-width:100%}
+.pgcads{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:16px}
