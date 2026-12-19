@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.29';
+  const VERSION = 'V.2026.30';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -355,6 +355,12 @@
   }
   window.addEventListener('rz-temp-cambio', () => { if (S.tab === 'resumen') pintar(); });
 
+  /* Rutas quitadas de la imagen, por turno y por día de corte: al día siguiente vuelven todas marcadas. */
+  function quitadas() {
+    try { const o = JSON.parse(localStorage.getItem('rutas.quitarImg') || 'null'); if (o && o.dia === E.corteDia && o.turno === S.turno) return new Set(o.rutas || []); } catch (_) {}
+    return new Set();
+  }
+  function guardarQuitadas(q) { try { localStorage.setItem('rutas.quitarImg', JSON.stringify({ dia: E.corteDia, turno: S.turno, rutas: [...q] })); } catch (_) {} }
   function vResumen() {
     const v = $('#v-resumen');
     if (!S.est) {
@@ -371,7 +377,10 @@
       return;
     }
     const E = S.est, d = C.deteccion(E, cfg);
-    const res = C.resumen(E, cfg, S.turno, S.solo);
+    /* Rutas desmarcadas a mano (p. ej. ya reportadas ayer): salen de la imagen. Valen sólo para el corte del día. */
+    const qx = quitadas();
+    const todas = C.resumen(E, cfg, S.turno, S.solo);
+    const res = C.resumen(E, cfg, S.turno, S.solo, qx);
     const tabs = [];
     if (E.hayAM) tabs.push(['AM', 'Rutas AM · ' + fechaTxt(E.amFecha)]);
     if (E.hayPM) tabs.push(['PM', 'Rutas PM · ' + fechaTxt(E.pmFecha)]);
@@ -454,8 +463,8 @@
           ${tempHTML() /* la tabla que se comparte va siempre arriba; lo de temporada, debajo */}
           <div class="card pad" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
             <h2 style="margin-right:6px">Rutas en esta imagen</h2>
-            <div class="chips">${res.filas.map((f) => `<span class="chip"><b>${esc(f.ruta)}</b>${esc(f.nombre)}</span>`).join('')}</div>
-            <span class="dim" style="font-size:12px;margin-left:auto">Columnas y filas en cero se ocultan solas</span>
+            <div class="chips">${todas.filas.map((f) => { const on = !qx.has(f.ruta); return `<button type="button" class="chip chipsel${on ? '' : ' off'}" data-act="rutaImg" data-v="${esc(f.ruta)}" aria-pressed="${on}" title="${on ? 'Clic para quitarla de la imagen' : 'Clic para volver a incluirla'}"><span class="ck">${on ? '✓' : ''}</span><b>${esc(f.ruta)}</b>${esc(f.nombre)}</button>`; }).join('')}</div>
+            <span class="dim" style="font-size:12px;margin-left:auto">${qx.size ? `${todas.filas.length - res.filas.length} ruta${todas.filas.length - res.filas.length === 1 ? '' : 's'} fuera de la imagen · <button type="button" class="lnk" data-act="rutaImgTodas">incluir todas</button> · ` : 'Clic en una ruta para quitarla de la imagen · '}columnas y filas en cero se ocultan solas</span>
           </div>
         </div>
       </div>`;
@@ -970,6 +979,8 @@
         case 'limpiarArchivos': if (confirm('¿Quitar todos los crudos cargados? No borra ningún cierre guardado.')) reiniciar(); break;
         case 'solo': S.solo = b.dataset.v === '1'; vResumen(); break;
         case 'turno': S.turno = b.dataset.v; vResumen(); break;
+        case 'rutaImg': { const q = quitadas(); q.has(b.dataset.v) ? q.delete(b.dataset.v) : q.add(b.dataset.v); guardarQuitadas(q); const y = window.scrollY; vResumen(); window.scrollTo(0, y); break; }
+        case 'rutaImgTodas': { guardarQuitadas(new Set()); const y = window.scrollY; vResumen(); window.scrollTo(0, y); break; }
         case 'whatsapp': {
           if (!S.canvas) return toast('No hay imagen para enviar.', 'bad');
           const r = await IMG.compartir(S.canvas, 'Resumen ' + S.turno + ' ' + S.res.fecha + '.jpg', S.res.titulo);

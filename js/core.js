@@ -171,7 +171,7 @@
   };
 
   /** Tabla del resumen para la imagen. */
-  function resumen(est, cfg, turno, soloSuper) {
+  function resumen(est, cfg, turno, soloSuper, quitar) {
     const ls = est.lineas.filter((l) => l.clase === turno && (!soloSuper || (l.cad && l.cad.esSuper)));
     const nombres = nombreRutaDatos(est.lineas);
     const sum = {};
@@ -181,7 +181,7 @@
     let filas = cfg.rutas.filter((r) => r.enImagen && r.turno !== excluye).map((r) => {
       const vals = clavesOn.map((c) => sum[r.ruta + '|' + c.codigo] || 0);
       return { ruta: r.ruta, nombre: (r.nombreImagen || '').trim() || nombres[r.ruta] || r.nombreSistema || ('Ruta ' + r.ruta), vals };
-    }).filter((f) => f.vals.some((v) => v));
+    }).filter((f) => f.vals.some((v) => v) && !(quitar && quitar.has(f.ruta)));
     const colOn = clavesOn.map((c, j) => filas.some((f) => f.vals[j]));
     const cols = clavesOn.filter((_, j) => colOn[j]).map((c) => c.codigo);
     filas = filas.map((f) => ({ ...f, vals: f.vals.filter((_, j) => colOn[j]) }));
