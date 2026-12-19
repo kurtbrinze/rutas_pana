@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.30';
+  const VERSION = 'V.2026.31';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -357,10 +357,10 @@
 
   /* Rutas quitadas de la imagen, por turno y por día de corte: al día siguiente vuelven todas marcadas. */
   function quitadas() {
-    try { const o = JSON.parse(localStorage.getItem('rutas.quitarImg') || 'null'); if (o && o.dia === E.corteDia && o.turno === S.turno) return new Set(o.rutas || []); } catch (_) {}
+    try { const o = JSON.parse(localStorage.getItem('rutas.quitarImg') || 'null'); if (o && S.est && o.dia === S.est.corteDia && o.turno === S.turno) return new Set(o.rutas || []); } catch (_) {}
     return new Set();
   }
-  function guardarQuitadas(q) { try { localStorage.setItem('rutas.quitarImg', JSON.stringify({ dia: E.corteDia, turno: S.turno, rutas: [...q] })); } catch (_) {} }
+  function guardarQuitadas(q) { try { localStorage.setItem('rutas.quitarImg', JSON.stringify({ dia: S.est && S.est.corteDia, turno: S.turno, rutas: [...q] })); } catch (_) {} }
   function vResumen() {
     const v = $('#v-resumen');
     if (!S.est) {
