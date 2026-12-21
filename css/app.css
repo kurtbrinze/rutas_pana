@@ -57,7 +57,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--c);outline
 .sw[aria-checked=true]::after{left:21px;background:var(--rz-pri-tx,#0D0F12)}
 
 /* Vistas */
-main{max-width:1520px;margin:0 auto;padding:20px 24px 40px}
+main{max-width:none;margin:0;padding:20px 28px 40px}
 .view{display:none}.view.on{display:block}
 .row{display:flex;flex-wrap:wrap;gap:16px}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:16px}
