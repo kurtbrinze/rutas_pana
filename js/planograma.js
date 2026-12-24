@@ -226,7 +226,7 @@
   }
 
   /* =====================================================================
-     CAPTURA: la misma cuadrícula de la hoja impresa. Fr × Fo = espacio en unidades; Niv = repisa (1 = arriba).
+     CAPTURA: la misma cuadrícula de la hoja impresa. Fr × Fo × peldaños = espacio en unidades; Niv = peldaño (1 = arriba) o inicial-final.
      Se guarda al escribir (rutas.planograma.capturas) y en Hx\Planograma\Capturas\<código>.json.
      ===================================================================== */
   const LS_H = 'rutas.planograma.hojas', LS_C = 'rutas.planograma.capturas', LS_M = 'rutas.pgMargen';
@@ -238,6 +238,13 @@
   const q0 = (v) => v == null || !isFinite(v) ? '—' : 'Q' + Math.round(v).toLocaleString('en-US');
   const pct = (v) => v == null || !isFinite(v) ? '—' : (v >= 0 ? '+' : '') + (v * 100).toFixed(0) + '%';
   const numDe = (s) => { const t = String(s ?? '').replace(/[^\d.]/g, ''); if (t === '') return null; const n = +t; return isFinite(n) ? n : null; };
+  /* Niv: un peldaño («5») o el inicial y el final si el pan va en vertical («2-5», también 2/5 o 2 5).
+     Guardado como [Fr, Fo, inicial, final]; final sólo si hay más de un peldaño. */
+  const nivDe = (s) => { const m = String(s ?? '').match(/\d+/g); if (!m) return [null, null]; const a = +m[0], b = m[1] != null ? +m[1] : null; return b == null || a === b ? [a, null] : [Math.min(a, b), Math.max(a, b)]; };
+  const nivTxt = (a) => (a && a[2] != null ? a[2] + (a[3] ? '-' + a[3] : '') : '');
+  const peld = (a) => (a && a[2] && a[3] ? a[3] - a[2] + 1 : 1);
+  const espacio = (a) => a[0] * a[1] * peld(a);
+  const espTxt = (a) => a[0] + ' × ' + a[1] + (peld(a) > 1 ? ' × ' + peld(a) + ' peldaños' : '') + ' = ' + espacio(a) + ' unidades';
   const X = { hoja: lsGet('rutas.pgHoja', null), sincHx: false, base: null, baseInfo: '', f: { ruta: '*', cadena: '*', clave: '*', estado: '*' }, tienda: null };
 
   async function dirPG(sub, pedir) {
@@ -289,8 +296,8 @@
       const cab2 = tb.claves.map(() => '<th>Fr</th><th>Fo</th><th class="nv">Niv</th>').join('');
       const cuerpo = filas.map((f, ri) => `<tr><td class="id">${esc(f.id)}</td><td class="fm">${esc(f.formato || '')}</td><td class="nm" title="${esc(f.nombre)}">${esc(f.nombre)}${f.nueva ? ` <button type="button" class="lnk" data-act="pgQuitarT" data-v="${esc(f.cli)}" title="Quitar esta tienda agregada">✕</button>` : ''}</td>${
         tb.claves.map((cl, ci) => { const v = c.v[f.cli + '|' + cl] || []; const na = !f.tiene.includes(cl) ? ' na' : '';
-          const tt = v[0] && v[1] ? ` title="${v[0]} × ${v[1]} = ${v[0] * v[1]} unidades"` : '';
-          return [0, 1, 2].map((k) => `<td class="${k === 2 ? 'nv' : ''}${na}"><input type="text" inputmode="numeric" autocomplete="off" data-pgc="${esc(f.cli)}|${esc(cl)}|${k}" data-t="${ti}" data-r="${ri}" data-c="${ci * 3 + k}" value="${v[k] ?? ''}"${tt}></td>`).join(''); }).join('')}</tr>`).join('');
+          const tt = v[0] && v[1] ? ` title="${espTxt(v)}"` : '';
+          return [0, 1, 2].map((k) => `<td class="${k === 2 ? 'nv' : ''}${na}"><input type="text" inputmode="${k === 2 ? 'text' : 'numeric'}" autocomplete="off" data-pgc="${esc(f.cli)}|${esc(cl)}|${k}" data-t="${ti}" data-r="${ri}" data-c="${ci * 3 + k}" value="${k === 2 ? nivTxt(v) : v[k] ?? ''}"${tt}></td>`).join(''); }).join('')}</tr>`).join('');
       return `<div class="card pgcapt"><div class="hd"><h3>${esc(tb.cadena)}</h3><span class="note">${filas.length} tiendas · ${tb.claves.length} claves</span>
           <span class="pgadd"><input type="text" placeholder="${tb.usaStr ? 'STR / Cliente' : 'Cliente'}" data-pgx="id" data-t="${ti}" style="width:110px"><input type="text" placeholder="Nombre de la tienda" data-pgx="nom" data-t="${ti}" style="width:200px"><button type="button" class="btn sm" data-act="pgAddT" data-v="${ti}">Agregar tienda</button></span></div>
         <div class="scroll" data-rz-no><table class="pgcap"><thead><tr><th rowspan="2" class="id">${tb.usaStr ? 'STR Nbr' : 'Cliente'}</th><th rowspan="2" class="fm">Formato</th><th rowspan="2" class="nm">STR Name</th>${cab1}</tr><tr>${cab2}</tr></thead><tbody>${cuerpo}</tbody></table></div></div>`;
@@ -300,7 +307,7 @@
         <label class="fld">Fecha del levantamiento<input type="date" data-pg="fecha" value="${esc(c.fecha || hoyIso())}"></label>
         <label class="fld">Vendedor<input type="text" data-pg="vendedor" value="${esc(c.vendedor || '')}" style="width:220px"></label>
         <div class="pgprog"><b>${llenas} de ${tot}</b><span>combinaciones con Fr y Fo</span><div class="barra"><i style="width:${tot ? Math.round(llenas / tot * 100) : 0}%"></i></div></div>
-        <p class="dim" style="margin:0;font-size:12px;line-height:1.5;flex-basis:100%">Enter baja a la siguiente tienda (Shift+Enter sube); las flechas se mueven entre casillas. Se guarda al escribir. Casilla sombreada = no recibió la clave en el período, se puede llenar igual. Niv: 1 = la repisa de arriba.</p></div>
+        <p class="dim" style="margin:0;font-size:12px;line-height:1.5;flex-basis:100%">Enter baja a la siguiente tienda (Shift+Enter sube); las flechas se mueven entre casillas. Se guarda al escribir. Casilla sombreada = no recibió la clave en el período, se puede llenar igual. Niv: 1 = el peldaño de arriba; si el pan está en vertical escribe el inicial y el final, por ejemplo <b>2-5</b>.</p></div>
       ${tablas}`;
   }
   function progreso() {
@@ -321,10 +328,11 @@
       const t = e.target; if (!t.matches('[data-pgc]')) return;
       const [cli, cl, k] = t.dataset.pgc.split('|');
       const c = capDe(X.hoja), key = cli + '|' + cl;
-      const n = numDe(t.value); if (t.value !== '' && n == null) t.value = '';
-      const a = (c.v[key] || [null, null, null]).slice(); a[+k] = n;
+      const a = (c.v[key] || [null, null, null]).slice();
+      if (k === '2') { const lim = t.value.replace(/[^\d\-\/ ]/g, ''); if (lim !== t.value) t.value = lim; const [i, f] = nivDe(t.value); a[2] = i; if (f) a[3] = f; else a.length = 3; }
+      else { const n = numDe(t.value); if (t.value !== '' && n == null) t.value = ''; a[+k] = n; }
       if (a.every((x) => x == null)) delete c.v[key]; else c.v[key] = a;
-      if (a[0] && a[1]) t.closest('tr').querySelectorAll(`[data-pgc^="${CSS.escape(cli)}|${CSS.escape(cl)}|"]`).forEach((x) => { x.title = a[0] + ' × ' + a[1] + ' = ' + a[0] * a[1] + ' unidades'; });
+      if (a[0] && a[1]) t.closest('tr').querySelectorAll(`[data-pgc^="${CSS.escape(cli)}|${CSS.escape(cl)}|"]`).forEach((x) => { x.title = espTxt(a); });
       guardarCaptura(c);
       progreso();
     });
@@ -370,7 +378,7 @@
     Object.values(C0).forEach((c) => {
       const h = H0[c.id]; if (!h) return;
       (c.extra || []).forEach((x) => { info[x.cli] = { ...x, usaStr: WMF.has(x.cadena), ruta: h.ruta, rutaNom: h.nombre, tiene: [] }; });
-      Object.entries(c.v || {}).forEach(([k, a]) => { if (!a || !a[0] || !a[1]) return; const cur = val[k]; if (!cur || (c.fecha || '') >= cur.fecha) val[k] = { fr: a[0], fo: a[1], niv: a[2], fecha: c.fecha || '', hoja: c.id, vendedor: c.vendedor }; });
+      Object.entries(c.v || {}).forEach(([k, a]) => { if (!a || !a[0] || !a[1]) return; const cur = val[k]; if (!cur || (c.fecha || '') >= cur.fecha) val[k] = { fr: a[0], fo: a[1], niv: a[2], nivF: a[3] || a[2], pel: peld(a), nivT: nivTxt(a), fecha: c.fecha || '', hoja: c.id, vendedor: c.vendedor }; });
     });
     return { info, val };
   }
@@ -400,9 +408,9 @@
         d25 = o.a25; d26 = o.a26; const pt = B.pat[cl] || B.pat['*']; pico = d25 != null ? d25 * Math.max(...pt) : null;
         c25 = prom(o.m25, 11); c26 = prom(o.m26, 11); refK = 'O|' + t.cadena + '|' + cl; fuente = 'Despacho';
       }
-      const E = e.fr * e.fo;
+      const E = e.fr * e.fo * e.pel;
       const sug = pico != null ? Math.ceil(pico * (1 + margen)) : null;
-      const sugFr = sug != null && e.fo ? Math.ceil(sug / e.fo) : null;
+      const sugFr = sug != null && e.fo ? Math.ceil(sug / (e.fo * e.pel)) : null;
       const idasP = d25 != null ? Math.max(0, d25 / E - 1) : null;
       const idasPico = pico != null ? Math.max(0, Math.ceil(pico / E) - 1) : null;
       let estado = 'Sin venta';
@@ -413,7 +421,7 @@
       const precio = (o && o.p) || mediana(precioRef[t.cadena + '|' + cl]);
       const canal = str && WM[str] ? WM[str].canal || '' : '';
       out.push({ k, ruta: t.ruta, rutaNom: t.rutaNom, cadena: t.cadena, str: t.id, formato: t.formato || '', nombre: t.nombre, canal,
-        item: str ? ((IT[cl] || {})[/cross/i.test(canal) ? 'C' : 'D'] || '') : '', clave: cl, niv: e.niv, fr: e.fr, fo: e.fo, E, d25, pico, d26,
+        item: str ? ((IT[cl] || {})[/cross/i.test(canal) ? 'C' : 'D'] || '') : '', clave: cl, niv: e.niv, nivF: e.nivF, pel: e.pel, nivT: e.nivT, fr: e.fr, fo: e.fo, E, d25, pico, d26,
         cob: d25 ? E / d25 : null, idasP, idasPico, sug, sugFr, dFr: sugFr != null ? sugFr - e.fr : null, estado, crec, ref: r != null ? r - 1 : null,
         perdMes: perdDia * 30 * (precio || 0), perdU: perdDia * 30, precio, fuente, fecha: e.fecha });
     });
@@ -421,19 +429,19 @@
   }
   const ESTADOS = { Corto: 'var(--bad)', Justo: 'var(--warn)', OK: 'var(--ok)', Sobrado: 'var(--tx2)', 'Sin venta': 'var(--tx3)' };
   function planogramaSVG(filas) {
-    const niveles = [...new Set(filas.map((f) => f.niv || 0))].sort((a, b) => (a || 99) - (b || 99));
+    const niveles = [...new Set(filas.flatMap((f) => (f.niv ? Array.from({ length: f.pel }, (_, i) => f.niv + i) : [0])))].sort((a, b) => (a || 99) - (b || 99));
     const W = 900, alto = 62, pad = 8, nivW = 70;
-    const porNiv = niveles.map((n) => filas.filter((f) => (f.niv || 0) === n));
+    const porNiv = niveles.map((n) => filas.filter((f) => (f.niv ? n >= f.niv && n <= f.nivF : n === 0)));
     const maxFr = Math.max(1, ...porNiv.map((l) => l.reduce((s, f) => s + f.fr, 0)));
     const esc2 = (W - nivW - pad) / maxFr;
     const rect = porNiv.map((l, i) => {
       let x = nivW; const y = pad + i * (alto + 14);
       const bloques = l.map((f) => {
         const w = Math.max(18, f.fr * esc2 - 3), col = ESTADOS[f.estado] || 'var(--tx3)';
-        const g = `<g><title>${esc(f.clave)} · ${f.fr} × ${f.fo} = ${f.E} u · venta/día ${n1(f.d25)} · pico ${n1(f.pico)} · ${f.estado}</title>
+        const g = `<g><title>${esc(f.clave)} · ${f.fr} × ${f.fo}${f.pel > 1 ? ' × ' + f.pel + ' peldaños' : ''} = ${f.E} u · venta/día ${n1(f.d25)} · pico ${n1(f.pico)} · ${f.estado}</title>
           <rect x="${x}" y="${y}" width="${w}" height="${alto}" rx="4" fill="var(--s2)" stroke="${col}" stroke-width="2"/>
           <text x="${x + 6}" y="${y + 18}" font-size="12" font-weight="600" fill="var(--tx)">${esc(f.clave)}</text>
-          <text x="${x + 6}" y="${y + 34}" font-size="11" fill="var(--tx2)">${f.fr}×${f.fo}=${f.E}</text>
+          <text x="${x + 6}" y="${y + 34}" font-size="11" fill="var(--tx2)">${f.fr}×${f.fo}=${f.fr * f.fo}</text>
           <text x="${x + 6}" y="${y + 50}" font-size="10" fill="${col}">${esc(f.estado)}</text></g>`;
         x += f.fr * esc2; return g;
       }).join('');
@@ -458,7 +466,7 @@
     fil.sort((a, b) => b.perdMes - a.perdMes || (b.idasPico || 0) - (a.idasPico || 0));
     const kpi = (t, v, sub) => `<div class="card pad pgk"><span>${t}</span><b>${v}</b><small>${sub || ''}</small></div>`;
     const filas = fil.map((f) => `<tr><td>${esc(f.ruta)}</td><td>${esc(f.cadena)}</td><td class="n">${esc(f.str)}</td><td>${esc(f.formato)}</td><td>${esc(f.nombre)}</td><td>${esc(f.canal)}</td><td class="n">${esc(f.item)}</td><td><b>${esc(f.clave)}</b></td>
-      <td class="n">${f.niv ?? '—'}</td><td class="n">${f.fr}×${f.fo}</td><td class="n">${n0(f.E)}</td><td class="n">${n1(f.d25)}</td><td class="n">${n1(f.pico)}</td><td class="n">${n1(f.cob)}</td>
+      <td class="n">${f.nivT || '—'}</td><td class="n">${f.fr}×${f.fo}${f.pel > 1 ? '×' + f.pel : ''}</td><td class="n">${n0(f.E)}</td><td class="n">${n1(f.d25)}</td><td class="n">${n1(f.pico)}</td><td class="n">${n1(f.cob)}</td>
       <td class="n">${n1(f.idasP)}</td><td class="n">${f.idasPico ?? '—'}</td><td class="n">${f.sug ?? '—'}</td><td class="n">${f.sugFr ?? '—'}${f.dFr ? ` <span class="dim">(${f.dFr > 0 ? '+' : ''}${f.dFr})</span>` : ''}</td>
       <td><span class="pgest" style="color:${ESTADOS[f.estado]}">● ${esc(f.estado)}</span></td><td class="n">${n1(f.d26)}</td><td class="n">${pct(f.crec)}</td><td class="n">${pct(f.ref)}</td><td class="n">${f.perdMes ? q0(f.perdMes) : '—'}</td><td>${esc(f.fuente)}</td></tr>`).join('');
     const tiendas = [...new Map(A.filas.map((f) => [f.str + '|' + f.nombre, f])).values()].sort((a, b) => a.cadena.localeCompare(b.cadena) || String(a.str).localeCompare(String(b.str), undefined, { numeric: true }));
@@ -479,23 +487,23 @@
       </div>
       <div class="card"><div class="hd"><h3>Espacio vs. venta por combinación</h3><span class="note">Venta 2025: Walmart POS (Retail Link), otras cadenas despacho − cambios. Pico = el día de la semana que más vende. ${esc(X.baseInfo)}</span></div>
         <div class="scroll"><table class="t"><thead><tr><th>Ruta</th><th>Cadena</th><th class="n">STR Nbr</th><th>Formato</th><th>STR Name</th><th>Canal</th><th class="n">Item Nbr</th><th>Clave</th>
-          <th class="n">Niv</th><th class="n">Fr×Fo</th><th class="n">Espacio</th><th class="n">Venta/día 2025</th><th class="n">Pico/día</th><th class="n">Días que cubre</th>
+          <th class="n">Niv</th><th class="n">Fr×Fo×Peld.</th><th class="n">Espacio</th><th class="n">Venta/día 2025</th><th class="n">Pico/día</th><th class="n">Días que cubre</th>
           <th class="n">Idas/día prom.</th><th class="n">Idas día pico</th><th class="n">Sugerido u.</th><th class="n">Frentes sug.</th><th>Estado</th><th class="n">Venta/día 2026</th><th class="n">Δ 26 vs 25</th><th class="n">Δ referencia</th><th class="n">Venta perdida/mes</th><th>Fuente</th></tr></thead>
           <tbody>${filas}</tbody></table></div></div>
       <div class="card" style="margin-top:16px"><div class="hd"><h3>Planograma de la tienda</h3>
           <select data-pgf="tienda" style="margin-left:auto">${tiendas.map((t) => `<option value="${esc(t.str + '|' + t.nombre)}" ${t.str + '|' + t.nombre === X.tienda ? 'selected' : ''}>${esc(t.cadena)} · ${esc(t.str)} ${esc(t.nombre)}</option>`).join('')}</select></div>
         <div style="padding:16px 18px">${planogramaSVG(fT)}</div></div>
       <div class="card pad" style="margin-top:16px"><h2>Cómo se calcula</h2><p class="dim" style="font-size:12px;line-height:1.6;margin:8px 0 0">
-        <b>Espacio</b> = frentes × fondo. <b>Idas/día prom.</b> = venta promedio ÷ espacio − 1 (la primera llenada no cuenta). <b>Idas día pico</b> = veces que hay que resurtir el día que más vende.
+        <b>Espacio</b> = frentes × fondo × peldaños que ocupa (Niv inicial a final; 1 si está en un solo peldaño). <b>Idas/día prom.</b> = venta promedio ÷ espacio − 1 (la primera llenada no cuenta). <b>Idas día pico</b> = veces que hay que resurtir el día que más vende.
         <b>Sugerido</b> = venta del día pico + ${Math.round(A.margen * 100)} % de margen, para no resurtir; en frentes, con el fondo capturado. En otras cadenas el día pico sale del patrón semanal de la misma clave en el POS de Walmart.
         <b>Estado</b>: Corto = el espacio no alcanza el pico; Justo = alcanza sin margen; Sobrado = más de 2.5 veces el pico.
         <b>Venta perdida</b> (estimación, sólo combinaciones Corto): compara ene–nov 2026 contra ene–nov 2025 de esa tienda y clave con el crecimiento de la misma clave en todas las tiendas de la cadena (o formato Walmart); lo que creció de menos se valora al precio de la cadena de los crudos. Supone que el espacio de hoy es el que tuvo la tienda en 2025 y 2026.</p></div>`;
   }
   async function excelAnalisis() {
     const A = analizar(); if (!A || !A.filas.length) { H.toast('No hay análisis para exportar.', 'bad'); return; }
-    const cab = ['Ruta', 'Cadena', 'STR Nbr', 'Formato', 'STR Name', 'Canal', 'Item Nbr', 'Clave', 'Niv', 'Frentes', 'Fondo', 'Espacio u.', 'Venta/día 2025', 'Pico/día', 'Días que cubre', 'Idas/día prom.', 'Idas día pico', 'Sugerido u.', 'Frentes sug.', 'Estado', 'Venta/día 2026', 'Δ 26 vs 25', 'Δ referencia', 'Venta perdida u./mes', 'Venta perdida Q/mes', 'Precio', 'Fuente', 'Fecha levantamiento'];
+    const cab = ['Ruta', 'Cadena', 'STR Nbr', 'Formato', 'STR Name', 'Canal', 'Item Nbr', 'Clave', 'Niv', 'Frentes', 'Fondo', 'Peldaños', 'Espacio u.', 'Venta/día 2025', 'Pico/día', 'Días que cubre', 'Idas/día prom.', 'Idas día pico', 'Sugerido u.', 'Frentes sug.', 'Estado', 'Venta/día 2026', 'Δ 26 vs 25', 'Δ referencia', 'Venta perdida u./mes', 'Venta perdida Q/mes', 'Precio', 'Fuente', 'Fecha levantamiento'];
     const r2 = (v) => v == null || !isFinite(v) ? null : Math.round(v * 100) / 100;
-    const aoa = [cab].concat(A.filas.map((f) => [f.ruta, f.cadena, f.str, f.formato, f.nombre, f.canal, f.item, f.clave, f.niv, f.fr, f.fo, f.E, r2(f.d25), r2(f.pico), r2(f.cob), r2(f.idasP), f.idasPico, f.sug, f.sugFr, f.estado, r2(f.d26), r2(f.crec), r2(f.ref), r2(f.perdU), r2(f.perdMes), r2(f.precio), f.fuente, f.fecha]));
+    const aoa = [cab].concat(A.filas.map((f) => [f.ruta, f.cadena, f.str, f.formato, f.nombre, f.canal, f.item, f.clave, f.nivT, f.fr, f.fo, f.pel, f.E, r2(f.d25), r2(f.pico), r2(f.cob), r2(f.idasP), f.idasPico, f.sug, f.sugFr, f.estado, r2(f.d26), r2(f.crec), r2(f.ref), r2(f.perdU), r2(f.perdMes), r2(f.precio), f.fuente, f.fecha]));
     const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(aoa), 'Planograma');
     const datos = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const d = new Date(), nombre = 'Planograma_' + d.getFullYear() + '_' + p2(d.getMonth() + 1) + '_' + p2(d.getDate()) + '.xlsx';
