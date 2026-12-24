@@ -266,3 +266,6 @@ table.pgcap .lnk{background:none;border:0;color:var(--tx3);padding:0 2px}
 .chip.chipsel.off b{color:var(--tx3);text-decoration:line-through}
 .chip.chipsel:hover{border-color:var(--tx3)}
 .lnk{background:none;border:0;padding:0;color:var(--tx);text-decoration:underline;cursor:pointer;font:inherit}
+
+.pgtx p{font-size:11pt;color:#111!important}
+.pgtw{width:100%;table-layout:auto}.pgtw th,.pgtw td{padding:4px 5px!important;text-align:center;font-size:8.5pt!important;height:auto!important}.pgtw .tt td{font-weight:700;border-top:2px solid #111}

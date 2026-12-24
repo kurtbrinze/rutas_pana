@@ -150,7 +150,7 @@
       <header><div><h1>LEVANTAMIENTO DE ESPACIO EN GÓNDOLA</h1><h2>Ruta ${esc(r.ruta)}${r.nombre ? ' · ' + esc(r.nombre) : ''}</h2></div>
         <div class="cod"><b>${id}</b><span>${r.tiendas} tiendas · despachos ${fd(M.desde)} al ${fd(M.hasta)}</span></div></header>
       <div class="pgf"><span>Fecha: ______ / ______ / __________</span><span>Vendedor: ________________________________</span><span>Firma: ____________________</span></div>
-      <p class="pgi"><b>Fr</b> = frentes (bolsas al frente) · <b>Fo</b> = fondo (bolsas hacia atrás) · <b>Niv</b> = repisa donde está (1 = la de arriba). El total Fr × Fo lo calcula el sistema.
+      <p class="pgi"><b>Fr</b> = frentes: bolsas que se ven al frente. <b>Fo</b> = fondo: bolsas hacia atrás <b>detrás de UN frente, en UN peldaño (no el total)</b>. <b>Niv</b> = peldaño (1 = el de arriba); si está en vertical, el inicial y el final. <b>Ejemplo:</b> 4 al frente, 5 hacia atrás, del peldaño 2 al 5 → Fr 4 · Fo 5 · Niv 2-5. No sume; el total lo calcula el sistema. Sólo góndola, sin islas ni exhibidores.
         <span class="mk"></span> = la tienda no recibió esa clave en las últimas ${P.semanas} semanas; si sí la tiene en góndola, anótela igual. Tiendas que no aparecen: use las filas en blanco.</p>
       ${tablas}</section>`;
   }
@@ -382,52 +382,58 @@
     });
     return { info, val };
   }
+  const LS_R = 'rutas.pgRellenos', LS_FM = 'rutas.pgFondoMax', MESES = 11, DM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30];
+  const rellenos = () => Math.max(1, +lsGet(LS_R, 2) || 2), fondoMax = () => Math.max(1, +lsGet(LS_FM, 12) || 12);
+  /* Marcas del análisis (dato confirmado, tienda nueva cerca). Viajan con las capturas en Hx como «_revision». */
+  const revision = () => { const c = capturas()._revision || {}; return { id: '_revision', fecha: '', v: {}, conf: c.conf || {}, cerca: c.cerca || {} }; };
   function analizar() {
     const B = X.base; if (!B) return null;
-    const { info, val } = vigente();
+    const { info, val } = vigente(), REV = revision();
     const WM = maestroWM(), IT = items(), cfg = H.cfg();
-    const margen = (+lsGet(LS_M, 10) || 0) / 100;
+    const margen = (+lsGet(LS_M, 10) || 0) / 100, REL = rellenos(), FM = fondoMax();
     const cadCli = {}; Object.entries(B.cli || {}).forEach(([c, v]) => { const x = C.cadenaDe(v[0], cfg.cadenas); cadCli[c] = x ? x.nombre : ''; });
-    /* Crecimiento de referencia (ene–nov 2026 vs ene–nov 2025) por cadena/formato y clave, con todas las tiendas de la base. */
+    /* Cómo le fue a la misma clave en todo el formato (o cadena), ene–nov 2026 contra 2025. */
     const ref = {}; const sumar = (k, a25, a26) => { if (a25 == null || a26 == null) return; const o = ref[k] || (ref[k] = [0, 0]); o[0] += a25; o[1] += a26; };
-    Object.entries(B.wm).forEach(([k, x]) => sumar('W|' + x.f + '|' + k.split('|')[1], prom(x.m25, 11), prom(x.m26, 11)));
-    Object.entries(B.ot).forEach(([k, x]) => { const [c, cl] = k.split('|'); sumar('O|' + cadCli[c] + '|' + cl, prom(x.m25, 11), prom(x.m26, 11)); });
+    Object.entries(B.wm).forEach(([k, x]) => sumar('W|' + x.f + '|' + k.split('|')[1], prom(x.m25, MESES), prom(x.m26, MESES)));
+    Object.entries(B.ot).forEach(([k, x]) => { const [c, cl] = k.split('|'); sumar('O|' + cadCli[c] + '|' + cl, prom(x.m25, MESES), prom(x.m26, MESES)); });
     const precioRef = {}; Object.entries(B.ot).forEach(([k, x]) => { if (!x.p) return; const [c, cl] = k.split('|'); (precioRef[cadCli[c] + '|' + cl] = precioRef[cadCli[c] + '|' + cl] || []).push(x.p); });
     const mediana = (a) => { if (!a || !a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+    /* Tienda comparable: ya vendía a más tardar en febrero de 2025. */
+    const abre = {}; const primera = (t, m) => { const i = (m || []).findIndex((v) => v > 0); abre[t] = Math.min(abre[t] ?? 99, i < 0 ? 99 : i); };
+    Object.entries(B.wm).forEach(([k, x]) => primera('W' + k.split('|')[0], x.m25)); Object.entries(B.ot).forEach(([k, x]) => primera('O' + k.split('|')[0], x.m25));
     const out = [];
     Object.entries(val).forEach(([k, e]) => {
       const [cli, cl] = k.split('|'); const t = info[cli]; if (!t) return;
-      const esWM = WMF.has(t.cadena) && /^\d+$/.test(String(t.id));
-      const str = esWM ? String(t.id) : '';
-      const w = esWM ? B.wm[str + '|' + cl] : null, o = B.ot[cli + '|' + cl];
-      let d25 = null, d26 = null, pico = null, c25 = null, c26 = null, refK = null, fuente = '';
-      if (esWM) {
-        if (w) { d25 = w.a25; d26 = w.a26; pico = w.w25 ? Math.max(...w.w25) : null; c25 = prom(w.m25, 11); c26 = prom(w.m26, 11); refK = 'W|' + w.f + '|' + cl; }
-        fuente = 'POS';
-      } else if (o) {
-        d25 = o.a25; d26 = o.a26; const pt = B.pat[cl] || B.pat['*']; pico = d25 != null ? d25 * Math.max(...pt) : null;
-        c25 = prom(o.m25, 11); c26 = prom(o.m26, 11); refK = 'O|' + t.cadena + '|' + cl; fuente = 'Despacho';
-      }
-      const E = e.fr * e.fo * e.pel;
-      const sug = pico != null ? Math.ceil(pico * (1 + margen)) : null;
-      const sugFr = sug != null && e.fo ? Math.ceil(sug / (e.fo * e.pel)) : null;
-      const idasP = d25 != null ? Math.max(0, d25 / E - 1) : null;
-      const idasPico = pico != null ? Math.max(0, Math.ceil(pico / E) - 1) : null;
+      const esWM = WMF.has(t.cadena) && /^\d+$/.test(String(t.id)), str = esWM ? String(t.id) : '';
+      const w = esWM ? B.wm[str + '|' + cl] : null, o = B.ot[cli + '|' + cl], b = esWM ? w : o, refK = esWM ? (w ? 'W|' + w.f + '|' + cl : null) : 'O|' + t.cadena + '|' + cl;
+      const comp = (abre[esWM ? 'W' + str : 'O' + cli] ?? 99) <= 1;
+      /* Venta por día de la semana en relación con su promedio: la propia en Walmart, la del POS en otras cadenas. */
+      const pat = esWM ? (w && w.a25 > 0 && w.w25 ? w.w25.map((v) => v / w.a25) : null) : (B.pat[cl] || B.pat['*']), P7 = pat || [1, 1, 1, 1, 1, 1, 1];
+      const d25 = b ? b.a25 : null, d26 = b ? b.a26 : null, c25 = b ? prom(b.m25, MESES) : null, c26 = b ? prom(b.m26, MESES) : null;
+      const pico = d25 != null ? d25 * Math.max(...P7) : null, pico26 = b && b.a26 != null ? b.a26 * Math.max(...P7) : null;
+      const E = e.fr * e.fo * e.pel, cap = E * REL, meta = pico > 0 && comp ? pico : Math.max(pico || 0, pico26 || 0) || null;
+      const nec = meta != null ? Math.ceil((meta * (1 + margen)) / REL - 1e-9) : null, frNec = nec != null ? Math.ceil(nec / (e.fo * e.pel) - 1e-9) : null;
+      /* Dato dudoso: fondo poco creíble, o vende hoy bastante más de lo que cabe con los rellenos del día. */
+      const val0 = [e.fr, e.fo, e.nivT].join('/'), motivo = e.fo > FM ? 'Fondo de ' + e.fo + ': ¿es el total?' : c26 != null && c26 > cap * 1.1 ? 'Vende ' + n1(c26) + ' al día y sólo caben ' + n0(cap) + ': ¿faltan peldaños?' : '', dudoso = !!motivo && REV.conf[k] !== val0;
       let estado = 'Sin venta';
-      if (pico != null && pico > 0) estado = E < pico ? 'Corto' : E < pico * (1 + margen) ? 'Justo' : E > pico * 2.5 ? 'Sobrado' : 'OK';
-      const crec = c25 && c26 != null ? c26 / c25 - 1 : null;
-      const r = refK && ref[refK] && ref[refK][0] ? ref[refK][1] / ref[refK][0] : null;
-      const perdDia = estado === 'Corto' && c25 != null && c26 != null && r != null ? Math.max(0, c25 * r - c26) : 0;
-      const precio = (o && o.p) || mediana(precioRef[t.cadena + '|' + cl]);
-      const canal = str && WM[str] ? WM[str].canal || '' : '';
-      out.push({ k, ruta: t.ruta, rutaNom: t.rutaNom, cadena: t.cadena, str: t.id, formato: t.formato || '', nombre: t.nombre, canal,
-        item: str ? ((IT[cl] || {})[/cross/i.test(canal) ? 'C' : 'D'] || '') : '', clave: cl, niv: e.niv, nivF: e.nivF, pel: e.pel, nivT: e.nivT, fr: e.fr, fo: e.fo, E, d25, pico, d26,
-        cob: d25 ? E / d25 : null, idasP, idasPico, sug, sugFr, dFr: sugFr != null ? sugFr - e.fr : null, estado, crec, ref: r != null ? r - 1 : null,
-        perdMes: perdDia * 30 * (precio || 0), perdU: perdDia * 30, precio, fuente, fecha: e.fecha });
+      if (dudoso) estado = 'Revisar'; else if (meta > 0) estado = cap < meta ? 'Corto' : cap < meta * (1 + margen) ? 'Justo' : cap > meta * 2.5 ? 'Sobrado' : 'OK';
+      /* Venta perdida ene–nov 2026 contra los mismos meses de 2025. Por espacio: lo que en 2025 se vendía por encima de
+         lo que cabe hoy en el día (mes × día de la semana), sin pasar de lo que de verdad bajó. */
+      let u25 = 0, u26 = 0, noCabe = 0;
+      if (b && comp) for (let m = 0; m < MESES; m++) {
+        const x = (b.m25 || [])[m], y = (b.m26 || [])[m]; if (x == null && y == null) continue; if (!esWM && (x == null || y == null)) continue; // despacho sin dato ese mes: no se compara
+        u25 += (x || 0) * DM[m]; u26 += (y || 0) * DM[m]; noCabe += (P7.reduce((a, q) => a + Math.max(0, (x || 0) * q - cap), 0) / 7) * DM[m];
+      }
+      const perd = Math.max(0, u25 - u26), cerca = REV.cerca[cli] || '', esp = dudoso || cerca ? 0 : Math.min(perd, noCabe), precio = (o && o.p) || mediana(precioRef[t.cadena + '|' + cl]) || 0;
+      const rr = refK && ref[refK] && ref[refK][0] ? ref[refK][1] / ref[refK][0] - 1 : null, canal = str && WM[str] ? WM[str].canal || '' : '';
+      out.push({ k, val0, cli, ruta: t.ruta, rutaNom: t.rutaNom, cadena: t.cadena, str: t.id, formato: t.formato || '', nombre: t.nombre, canal,
+        item: str ? ((IT[cl] || {})[/cross/i.test(canal) ? 'C' : 'D'] || '') : '', clave: cl, niv: e.niv, nivF: e.nivF, pel: e.pel, nivT: e.nivT, fr: e.fr, fo: e.fo, E, cap, comp, cerca, motivo, dudoso, d25, d26, c25, c26, pico: meta,
+        nec, frNec, dFr: frNec != null && !dudoso ? Math.max(0, frNec - e.fr) : null, estado, u25, u26, crec: u25 ? u26 / u25 - 1 : null, ref: rr,
+        perdU: perd, perdQ: perd * precio, espU: esp, espQ: esp * precio, precio, fuente: esWM ? 'POS' : 'Despacho', fecha: e.fecha });
     });
-    return { filas: out, margen };
+    return { filas: out, margen, REL, FM };
   }
-  const ESTADOS = { Corto: 'var(--bad)', Justo: 'var(--warn)', OK: 'var(--ok)', Sobrado: 'var(--tx2)', 'Sin venta': 'var(--tx3)' };
+  const ESTADOS = { Revisar: 'var(--warn)', Corto: 'var(--bad)', Justo: 'var(--warn)', OK: 'var(--ok)', Sobrado: 'var(--tx2)', 'Sin venta': 'var(--tx3)' };
   function planogramaSVG(filas) {
     const niveles = [...new Set(filas.flatMap((f) => (f.niv ? Array.from({ length: f.pel }, (_, i) => f.niv + i) : [0])))].sort((a, b) => (a || 99) - (b || 99));
     const W = 900, alto = 62, pad = 8, nivW = 70;
@@ -438,7 +444,7 @@
       let x = nivW; const y = pad + i * (alto + 14);
       const bloques = l.map((f) => {
         const w = Math.max(18, f.fr * esc2 - 3), col = ESTADOS[f.estado] || 'var(--tx3)';
-        const g = `<g><title>${esc(f.clave)} · ${f.fr} × ${f.fo}${f.pel > 1 ? ' × ' + f.pel + ' peldaños' : ''} = ${f.E} u · venta/día ${n1(f.d25)} · pico ${n1(f.pico)} · ${f.estado}</title>
+        const g = `<g><title>${esc(f.clave)} · ${f.fr} × ${f.fo}${f.pel > 1 ? ' × ' + f.pel + ' peldaños' : ''} = ${f.E} u · venta/día ${n1(f.d25)} · día pico ${n1(f.pico)} · ${f.estado}</title>
           <rect x="${x}" y="${y}" width="${w}" height="${alto}" rx="4" fill="var(--s2)" stroke="${col}" stroke-width="2"/>
           <text x="${x + 6}" y="${y + 18}" font-size="12" font-weight="600" fill="var(--tx)">${esc(f.clave)}</text>
           <text x="${x + 6}" y="${y + 34}" font-size="11" fill="var(--tx2)">${f.fr}×${f.fo}=${f.fr * f.fo}</text>
@@ -450,61 +456,103 @@
     const H2 = pad * 2 + niveles.length * (alto + 14);
     return `<svg viewBox="0 0 ${W} ${H2}" width="100%" style="max-width:${W}px" role="img" aria-label="Planograma de la tienda">${rect}</svg>`;
   }
+  const suma = (L, k) => L.reduce((a, f) => a + (f[k] || 0), 0);
+  /** Resumen por tienda. */
+  function porTienda(L) {
+    const m = new Map(); L.forEach((f) => { if (!m.has(f.cli)) m.set(f.cli, []); m.get(f.cli).push(f); });
+    return [...m.values()].map((g) => { const a = g[0], u25 = suma(g, 'u25'), u26 = suma(g, 'u26'); return { ...a, g, u25, u26, crec: a.comp && u25 ? u26 / u25 - 1 : null, perdU: suma(g, 'perdU'), perdQ: suma(g, 'perdQ'), espU: suma(g, 'espU'), espQ: suma(g, 'espQ'), dFr: suma(g, 'dFr'), corto: g.filter((f) => f.estado === 'Corto').length, rev: g.filter((f) => f.dudoso).length }; })
+      .sort((a, b) => b.espQ - a.espQ || b.perdQ - a.perdQ || (+a.str || 0) - (+b.str || 0));
+  }
   function pintarAnalisis() {
     const box = $('#pgAn'); if (!box) return;
     const acc = $('#pgAnAcc');
-    if (acc) acc.innerHTML = `<label class="fld">Margen sobre el pico<input type="number" min="0" max="100" step="5" data-pg="margen" value="${+lsGet(LS_M, 10)}" style="width:80px"></label>
+    if (acc) acc.innerHTML = `<label class="fld">Rellenos por día<input type="number" min="1" max="10" step="1" data-pg="rellenos" value="${rellenos()}" style="width:80px"></label>
+      <label class="fld">Margen sobre el pico %<input type="number" min="0" max="100" step="5" data-pg="margen" value="${+lsGet(LS_M, 10)}" style="width:80px"></label>
+      <label class="fld">Revisar fondo mayor a<input type="number" min="1" max="60" step="1" data-pg="fondoMax" value="${fondoMax()}" style="width:80px"></label>
       <button type="button" class="btn sm" data-act="pgBase">Leer base</button><button type="button" class="btn sm" data-act="pgExcel">Excel</button>`;
     if (!X.base) { if (!X.baseInfo) cargarBase(false); box.innerHTML = `<div class="card empty"><b>Base de ventas 2025–2026</b>${esc(X.baseInfo || 'Leyendo…')}<br><br><button type="button" class="btn pri" data-act="pgBase">Leer base de Hx</button></div>`; return; }
     const A = analizar();
     if (!A.filas.length) { box.innerHTML = `<div class="card empty"><b>Sin capturas</b>Captura al menos una hoja (Fr y Fo) para ver el análisis. ${esc(X.baseInfo)}</div>`; return; }
     const F = X.f, opc = (k, vals) => `<option value="*">Todas</option>` + vals.map((v) => `<option ${F[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('');
     const uniq = (k) => [...new Set(A.filas.map((f) => f[k]))].filter(Boolean).sort();
-    const fil = A.filas.filter((f) => (F.ruta === '*' || f.ruta === F.ruta) && (F.cadena === '*' || f.cadena === F.cadena) && (F.clave === '*' || f.clave === F.clave) && (F.estado === '*' || f.estado === F.estado));
-    const s = (k) => fil.reduce((a, f) => a + (f[k] || 0), 0);
-    const cnt = (e) => fil.filter((f) => f.estado === e).length;
-    fil.sort((a, b) => b.perdMes - a.perdMes || (b.idasPico || 0) - (a.idasPico || 0));
+    const base = A.filas.filter((f) => (F.ruta === '*' || f.ruta === F.ruta) && (F.cadena === '*' || f.cadena === F.cadena) && (F.clave === '*' || f.clave === F.clave));
+    const fil = base.filter((f) => F.estado === '*' || f.estado === F.estado).sort((a, b) => b.espQ - a.espQ || (b.dudoso - a.dudoso) || b.perdQ - a.perdQ);
+    const T = porTienda(base), cm = base.filter((f) => f.comp), u25 = suma(cm, 'u25'), u26 = suma(cm, 'u26'), rev = base.filter((f) => f.dudoso), pU = suma(base, 'perdU'), pQ = suma(base, 'perdQ'), eU = suma(base, 'espU'), eQ = suma(base, 'espQ'), nc = T.filter((t) => !t.comp).length;
     const kpi = (t, v, sub) => `<div class="card pad pgk"><span>${t}</span><b>${v}</b><small>${sub || ''}</small></div>`;
+    const tT = T.map((t) => `<tr class="${t.cli === X.tienda ? 'pgon' : ''}"><td>${esc(t.ruta)}</td><td class="n">${esc(t.str)}</td><td>${esc(t.formato)}</td><td class="wr"><button type="button" class="lnk" data-act="pgTienda" data-v="${esc(t.cli)}">${esc(t.nombre)}</button></td><td>${esc(t.canal)}</td>
+      ${t.comp ? `<td class="n">${n0(t.u25)}</td><td class="n">${n0(t.u26)}</td><td class="n">${pct(t.crec)}</td><td class="n">${n0(t.perdU)}</td><td class="n">${q0(t.perdQ)}</td><td class="n"><b>${n0(t.espU)}</b></td><td class="n"><b>${q0(t.espQ)}</b></td>` : '<td colspan="7" class="dim">Abrió después de febrero de 2025: no hay año completo para comparar</td>'}
+      <td class="n">${t.corto || '—'}</td><td class="n">${t.dFr ? '+' + n0(t.dFr) : '—'}</td><td class="n">${t.rev ? `<span style="color:var(--warn)">${t.rev}</span>` : '—'}</td>
+      <td><label class="chk"><input type="checkbox" data-pgcerca="${esc(t.cli)}" ${t.cerca ? 'checked' : ''} ${t.comp ? '' : 'disabled'}> Sí</label></td></tr>`).join('');
     const filas = fil.map((f) => `<tr><td>${esc(f.ruta)}</td><td>${esc(f.cadena)}</td><td class="n">${esc(f.str)}</td><td>${esc(f.formato)}</td><td>${esc(f.nombre)}</td><td>${esc(f.canal)}</td><td class="n">${esc(f.item)}</td><td><b>${esc(f.clave)}</b></td>
-      <td class="n">${f.nivT || '—'}</td><td class="n">${f.fr}×${f.fo}${f.pel > 1 ? '×' + f.pel : ''}</td><td class="n">${n0(f.E)}</td><td class="n">${n1(f.d25)}</td><td class="n">${n1(f.pico)}</td><td class="n">${n1(f.cob)}</td>
-      <td class="n">${n1(f.idasP)}</td><td class="n">${f.idasPico ?? '—'}</td><td class="n">${f.sug ?? '—'}</td><td class="n">${f.sugFr ?? '—'}${f.dFr ? ` <span class="dim">(${f.dFr > 0 ? '+' : ''}${f.dFr})</span>` : ''}</td>
-      <td><span class="pgest" style="color:${ESTADOS[f.estado]}">● ${esc(f.estado)}</span></td><td class="n">${n1(f.d26)}</td><td class="n">${pct(f.crec)}</td><td class="n">${pct(f.ref)}</td><td class="n">${f.perdMes ? q0(f.perdMes) : '—'}</td><td>${esc(f.fuente)}</td></tr>`).join('');
-    const tiendas = [...new Map(A.filas.map((f) => [f.str + '|' + f.nombre, f])).values()].sort((a, b) => a.cadena.localeCompare(b.cadena) || String(a.str).localeCompare(String(b.str), undefined, { numeric: true }));
-    if (!X.tienda || !tiendas.some((t) => t.str + '|' + t.nombre === X.tienda)) X.tienda = tiendas[0].str + '|' + tiendas[0].nombre;
-    const fT = A.filas.filter((f) => f.str + '|' + f.nombre === X.tienda);
+      <td><span class="pgest" style="color:${ESTADOS[f.estado]}">● ${esc(f.estado)}</span></td><td class="n">${f.nivT || '—'}</td><td class="n">${f.fr}×${f.fo}${f.pel > 1 ? '×' + f.pel : ''}</td><td class="n">${n0(f.E)}</td><td class="n">${n0(f.cap)}</td><td class="n">${n1(f.pico)}</td><td class="n">${f.nec ?? '—'}</td>
+      <td class="n">${f.dudoso ? '—' : f.frNec ?? '—'}${f.dFr ? ` <b>(+${f.dFr})</b>` : ''}</td><td class="n">${f.comp ? n1(f.c25) : '—'}</td><td class="n">${n1(f.c26)}</td><td class="n">${f.comp ? pct(f.crec) : '—'}</td><td class="n">${pct(f.ref)}</td>
+      <td class="n">${f.perdU ? n0(f.perdU) : '—'}</td><td class="n">${f.perdQ ? q0(f.perdQ) : '—'}</td><td class="n"><b>${f.espU ? n0(f.espU) : '—'}</b></td><td class="n"><b>${f.espQ ? q0(f.espQ) : '—'}</b></td><td>${esc(f.fuente)}</td>
+      <td>${f.motivo ? `<label class="chk"><input type="checkbox" data-pgconf="${esc(f.k)}" data-v="${esc(f.val0)}" ${f.dudoso ? '' : 'checked'}> Confirmado</label> <span class="dim">${esc(f.motivo)}</span>` : ''}</td></tr>`).join('');
+    const tiendas = T.slice().sort((a, b) => a.cadena.localeCompare(b.cadena) || String(a.str).localeCompare(String(b.str), undefined, { numeric: true }));
+    if (!X.tienda || !tiendas.some((t) => t.cli === X.tienda)) X.tienda = tiendas.length ? tiendas[0].cli : null;
+    const TT = T.find((t) => t.cli === X.tienda);
     box.innerHTML = `<div class="pgkpis">
-        ${kpi('Combinaciones', n0(fil.length), 'tienda × clave capturadas')}
-        ${kpi('Espacio corto', n0(cnt('Corto')), 'no alcanza para el día pico')}
-        ${kpi('Idas a bodega', n1(s('idasP')), 'por día, con la venta promedio')}
-        ${kpi('Sobrado', n0(cnt('Sobrado')), 'más de 2.5 veces el pico')}
-        ${kpi('Venta perdida estimada', q0(s('perdMes')), n0(s('perdU')) + ' unidades al mes')}
+        ${kpi('Venta ene–nov', pct(u25 ? u26 / u25 - 1 : null), n0(u25) + ' u en 2025 → ' + n0(u26) + ' en 2026, tiendas comparables')}
+        ${kpi('Venta perdida total', q0(pQ), n0(pU) + ' unidades, sólo productos que bajaron')}
+        ${kpi('Por falta de espacio', q0(eQ), n0(eU) + ' unidades que ya no caben')}
+        ${kpi('Otras causas', q0(pQ - eQ - suma(rev, 'perdQ')), n0(pU - eU - suma(rev, 'perdU')) + ' unidades')}
+        ${kpi('Sin clasificar', q0(suma(rev, 'perdQ')), n0(suma(rev, 'perdU')) + ' unidades, en datos por revisar')}
+        ${kpi('Frentes por pedir', n0(suma(base, 'dFr')), 'para volver a vender lo de 2025')}
+        ${kpi('Datos por revisar', n0(rev.length), 'de ' + n0(base.length) + ' combinaciones' + (nc ? ' · ' + nc + ' tienda' + (nc === 1 ? '' : 's') + ' sin 2025' : ''))}
       </div>
+      ${rev.length ? `<div class="card pad" style="margin-top:12px;border-left:3px solid var(--warn)"><b>${n0(rev.length)} datos por revisar.</b> <span class="dim">El fondo no es creíble o la tienda vende más de lo que cabe. No suman a «Por falta de espacio» hasta corregirlos en Captura o marcarlos como confirmados en la tabla.</span></div>` : ''}
       <div class="bar" style="margin-top:12px">
         <label class="fld">Ruta<select data-pgf="ruta">${opc('ruta', uniq('ruta'))}</select></label>
         <label class="fld">Cadena<select data-pgf="cadena">${opc('cadena', uniq('cadena'))}</select></label>
         <label class="fld">Clave<select data-pgf="clave">${opc('clave', uniq('clave'))}</select></label>
-        <label class="fld">Estado<select data-pgf="estado">${opc('estado', ['Corto', 'Justo', 'OK', 'Sobrado', 'Sin venta'])}</select></label>
+        <label class="fld">Estado<select data-pgf="estado">${opc('estado', ['Revisar', 'Corto', 'Justo', 'OK', 'Sobrado', 'Sin venta'])}</select></label>
       </div>
-      <div class="card"><div class="hd"><h3>Espacio vs. venta por combinación</h3><span class="note">Venta 2025: Walmart POS (Retail Link), otras cadenas despacho − cambios. Pico = el día de la semana que más vende. ${esc(X.baseInfo)}</span></div>
-        <div class="scroll"><table class="t"><thead><tr><th>Ruta</th><th>Cadena</th><th class="n">STR Nbr</th><th>Formato</th><th>STR Name</th><th>Canal</th><th class="n">Item Nbr</th><th>Clave</th>
-          <th class="n">Niv</th><th class="n">Fr×Fo×Peld.</th><th class="n">Espacio</th><th class="n">Venta/día 2025</th><th class="n">Pico/día</th><th class="n">Días que cubre</th>
-          <th class="n">Idas/día prom.</th><th class="n">Idas día pico</th><th class="n">Sugerido u.</th><th class="n">Frentes sug.</th><th>Estado</th><th class="n">Venta/día 2026</th><th class="n">Δ 26 vs 25</th><th class="n">Δ referencia</th><th class="n">Venta perdida/mes</th><th>Fuente</th></tr></thead>
-          <tbody>${filas}</tbody></table></div></div>
-      <div class="card" style="margin-top:16px"><div class="hd"><h3>Planograma de la tienda</h3>
-          <select data-pgf="tienda" style="margin-left:auto">${tiendas.map((t) => `<option value="${esc(t.str + '|' + t.nombre)}" ${t.str + '|' + t.nombre === X.tienda ? 'selected' : ''}>${esc(t.cadena)} · ${esc(t.str)} ${esc(t.nombre)}</option>`).join('')}</select></div>
-        <div style="padding:16px 18px">${planogramaSVG(fT)}</div></div>
+      <div class="card"><div class="hd"><h3>Por tienda</h3><span class="note">Enero a noviembre, 2026 contra 2025. Toca una tienda para ver su hoja abajo.</span></div>
+        <div class="scroll"><table class="t"><thead><tr><th>Ruta</th><th class="n">STR Nbr</th><th>Formato</th><th>STR Name</th><th>Canal</th><th class="n">Venta 2025 u.</th><th class="n">Venta 2026 u.</th><th class="n">Var.</th><th class="n">Perdida u.</th><th class="n">Perdida Q</th><th class="n">Por espacio u.</th><th class="n">Por espacio Q</th><th class="n">Claves cortas</th><th class="n">Frentes por pedir</th><th class="n">Por revisar</th><th>Abrió otra tienda cerca</th></tr></thead><tbody>${tT}</tbody></table></div></div>
+      <div class="card" style="margin-top:16px"><div class="hd"><h3>Por tienda y clave</h3><span class="note">Venta: Walmart POS (Retail Link), otras cadenas despacho − cambios. ${esc(X.baseInfo)}</span></div>
+        <div class="scroll"><table class="t"><thead><tr><th>Ruta</th><th>Cadena</th><th class="n">STR Nbr</th><th>Formato</th><th>STR Name</th><th>Canal</th><th class="n">Item Nbr</th><th>Clave</th><th>Estado</th>
+          <th class="n">Niv</th><th class="n">Fr×Fo×Peld.</th><th class="n">Caben</th><th class="n">Caben al día (${A.REL} rellenos)</th><th class="n">Día pico</th><th class="n">Espacio necesario</th><th class="n">Frentes necesarios</th>
+          <th class="n">Venta/día 2025</th><th class="n">Venta/día 2026</th><th class="n">Var.</th><th class="n">Var. formato</th><th class="n">Perdida u.</th><th class="n">Perdida Q</th><th class="n">Por espacio u.</th><th class="n">Por espacio Q</th><th>Fuente</th><th>Revisar</th></tr></thead>
+          <tbody>${filas || '<tr><td colspan="26" class="dim">Nada con esos filtros.</td></tr>'}</tbody></table></div></div>
+      <div class="card" style="margin-top:16px"><div class="hd"><h3>Hoja de la tienda</h3>
+          <select data-pgf="tienda" style="margin-left:auto">${tiendas.map((t) => `<option value="${esc(t.cli)}" ${t.cli === X.tienda ? 'selected' : ''}>${esc(t.cadena)} · ${esc(t.str)} ${esc(t.nombre)}</option>`).join('')}</select><button type="button" class="btn sm" data-act="pgHojaT">Imprimir / PDF</button></div>
+        <div style="padding:16px 18px">${TT ? textoTienda(TT, A) + planogramaSVG(TT.g) : ''}</div></div>
       <div class="card pad" style="margin-top:16px"><h2>Cómo se calcula</h2><p class="dim" style="font-size:12px;line-height:1.6;margin:8px 0 0">
-        <b>Espacio</b> = frentes × fondo × peldaños que ocupa (Niv inicial a final; 1 si está en un solo peldaño). <b>Idas/día prom.</b> = venta promedio ÷ espacio − 1 (la primera llenada no cuenta). <b>Idas día pico</b> = veces que hay que resurtir el día que más vende.
-        <b>Sugerido</b> = venta del día pico + ${Math.round(A.margen * 100)} % de margen, para no resurtir; en frentes, con el fondo capturado. En otras cadenas el día pico sale del patrón semanal de la misma clave en el POS de Walmart.
-        <b>Estado</b>: Corto = el espacio no alcanza el pico; Justo = alcanza sin margen; Sobrado = más de 2.5 veces el pico.
-        <b>Venta perdida</b> (estimación, sólo combinaciones Corto): compara ene–nov 2026 contra ene–nov 2025 de esa tienda y clave con el crecimiento de la misma clave en todas las tiendas de la cadena (o formato Walmart); lo que creció de menos se valora al precio de la cadena de los crudos. Supone que el espacio de hoy es el que tuvo la tienda en 2025 y 2026.</p></div>`;
+        <b>Caben</b> = frentes × fondo × peldaños (Niv inicial a final). <b>Caben al día</b> = eso por ${A.REL} rellenos. <b>Día pico</b> = promedio del día de la semana que más vendía en 2025 (en tiendas nuevas, 2026). <b>Espacio necesario</b> = día pico + ${Math.round(A.margen * 100)} % de margen, entre los rellenos; en frentes, con el fondo y los peldaños de hoy.
+        <b>Perdida</b> = lo que bajó cada tienda y clave de enero a noviembre, 2026 contra 2025; no descuenta lo que subieron otras claves. En quetzales, al precio de la cadena.
+        <b>Por espacio</b> = lo que en 2025 se vendía al día por encima de lo que cabe hoy, sin pasar de lo que de verdad bajó. No cuenta datos por revisar, tiendas sin 2025 completo ni tiendas con otra nueva cerca. Es una estimación: usa el espacio de hoy porque no hay planograma de 2025, y sólo cuenta góndola.
+        <b>Var. formato</b> = cómo le fue a esa clave en todas las tiendas del mismo formato.</p></div>`;
+  }
+  /* Lo que dice la hoja de una tienda, en frases cortas y sin afirmar más de lo que prueban los datos. */
+  function textoTienda(t, A) {
+    const ok = t.g.filter((f) => !f.dudoso), L = ok.filter((f) => f.estado === 'Corto');
+    const a = !t.comp ? 'Tienda nueva: no hay un 2025 completo para comparar.' : `De enero a noviembre vendió ${n0(t.u26)} unidades contra ${n0(t.u25)} en 2025 (${pct(t.crec)}).` + (t.cerca ? ' Abrió otra tienda cerca, por lo que la baja no se atribuye al espacio.' : t.espU >= 1 ? ` ${n0(t.espU)} unidades (${q0(t.espQ)}) corresponden a venta de 2025 que ya no cabe en el espacio actual.` : '');
+    const b = L.length ? `${L.length === 1 ? 'Una clave no alcanza' : L.length + ' claves no alcanzan'} a cubrir su día pico con ${A.REL} rellenos: ${L.map((f) => `${f.clave} (caben ${n0(f.cap)}, necesita ${n0(f.pico)})`).join(', ')}.` : ok.length ? 'El espacio alcanza para el día pico en todas las claves revisadas.' : '';
+    return `<p style="margin:0 0 14px;line-height:1.6">${esc(a)} ${esc(b)}${t.rev ? ` <span style="color:var(--warn)">${t.rev} ${t.rev === 1 ? 'dato' : 'datos'} por revisar.</span>` : ''}</p>`;
+  }
+  function imprimirTienda() {
+    const A = analizar(), t = A && porTienda(A.filas).find((x) => x.cli === X.tienda); if (!t) return;
+    const L = t.g.filter((f) => !f.dudoso && f.pico != null).sort((a, b) => b.espQ - a.espQ || (b.dFr || 0) - (a.dFr || 0) || b.pico - a.pico);
+    if (!L.length) { H.toast('Todos los datos de esta tienda están por revisar.', 'bad'); return; }
+    if (t.rev && !confirm(`${t.rev} ${t.rev === 1 ? 'clave está' : 'claves están'} por revisar y no ${t.rev === 1 ? 'saldrá' : 'saldrán'} en la hoja. ¿Imprimir así?`)) return;
+    let el = document.getElementById('pgPrint'); if (!el) { el = document.createElement('div'); el.id = 'pgPrint'; document.body.appendChild(el); }
+    const z = (v) => (v ? n0(v) : '—');
+    el.innerHTML = `<section class="pgh"><header><div><h1>ESPACIO EN GÓNDOLA Y VENTA</h1><h2>${esc(t.str)} · ${esc(t.nombre)}</h2></div><div class="cod"><b>${esc(t.formato)}</b><span>Levantamiento ${fd(t.fecha)} · venta enero a noviembre</span></div></header>
+      <div class="pgtx">${textoTienda({ ...t, rev: 0 }, A)}</div>
+      <table class="pgt pgtw"><thead><tr><th>Clave</th><th>Item Nbr</th><th>Peldaños</th><th>Frentes</th><th>Fondo</th><th>Caben</th><th>Caben al día (${A.REL} rellenos)</th><th>Día pico ${t.comp ? 2025 : 2026}</th><th>Frentes necesarios</th><th>Frentes por agregar</th><th>Venta/día 2025</th><th>Venta/día 2026</th><th>Var.</th><th>Perdida u.</th><th>Por espacio u.</th><th>Por espacio Q</th></tr></thead><tbody>
+      ${L.map((f) => `<tr><td><b>${esc(f.clave)}</b></td><td>${esc(f.item)}</td><td>${f.nivT || '—'}</td><td>${f.fr}</td><td>${f.fo}</td><td>${n0(f.E)}</td><td>${n0(f.cap)}</td><td>${n1(f.pico)}</td><td>${f.frNec}</td><td><b>${f.dFr ? '+' + f.dFr : '—'}</b></td><td>${f.comp ? n1(f.c25) : '—'}</td><td>${n1(f.c26)}</td><td>${f.comp ? pct(f.crec) : '—'}</td><td>${z(f.perdU)}</td><td><b>${z(f.espU)}</b></td><td><b>${f.espQ >= 1 ? q0(f.espQ) : '—'}</b></td></tr>`).join('')}
+      <tr class="tt"><td colspan="9">TOTAL</td><td>${suma(L, 'dFr') ? '+' + n0(suma(L, 'dFr')) : '—'}</td><td colspan="3"></td><td>${z(suma(L, 'perdU'))}</td><td>${z(suma(L, 'espU'))}</td><td>${suma(L, 'espQ') >= 1 ? q0(suma(L, 'espQ')) : '—'}</td></tr></tbody></table>
+      <p class="pgi">Caben = frentes × fondo × peldaños, sólo góndola. Por espacio = venta diaria de 2025 por encima de lo que cabe hoy en el día, sin pasar de la baja real. Es una estimación con el espacio actual.</p></section>`;
+    document.documentElement.classList.add('pg-imprimiendo');
+    const fin = () => { document.documentElement.classList.remove('pg-imprimiendo'); window.removeEventListener('afterprint', fin); }; window.addEventListener('afterprint', fin);
+    setTimeout(() => { window.print(); setTimeout(fin, 500); }, 60);
   }
   async function excelAnalisis() {
     const A = analizar(); if (!A || !A.filas.length) { H.toast('No hay análisis para exportar.', 'bad'); return; }
-    const cab = ['Ruta', 'Cadena', 'STR Nbr', 'Formato', 'STR Name', 'Canal', 'Item Nbr', 'Clave', 'Niv', 'Frentes', 'Fondo', 'Peldaños', 'Espacio u.', 'Venta/día 2025', 'Pico/día', 'Días que cubre', 'Idas/día prom.', 'Idas día pico', 'Sugerido u.', 'Frentes sug.', 'Estado', 'Venta/día 2026', 'Δ 26 vs 25', 'Δ referencia', 'Venta perdida u./mes', 'Venta perdida Q/mes', 'Precio', 'Fuente', 'Fecha levantamiento'];
-    const r2 = (v) => v == null || !isFinite(v) ? null : Math.round(v * 100) / 100;
-    const aoa = [cab].concat(A.filas.map((f) => [f.ruta, f.cadena, f.str, f.formato, f.nombre, f.canal, f.item, f.clave, f.nivT, f.fr, f.fo, f.pel, f.E, r2(f.d25), r2(f.pico), r2(f.cob), r2(f.idasP), f.idasPico, f.sug, f.sugFr, f.estado, r2(f.d26), r2(f.crec), r2(f.ref), r2(f.perdU), r2(f.perdMes), r2(f.precio), f.fuente, f.fecha]));
-    const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(aoa), 'Planograma');
+    const r2 = (v) => v == null || !isFinite(v) ? null : Math.round(v * 100) / 100, U = window.XLSX.utils, wb = U.book_new();
+    U.book_append_sheet(wb, U.aoa_to_sheet([['Ruta', 'STR Nbr', 'Formato', 'STR Name', 'Canal', 'Comparable con 2025', 'Venta ene-nov 2025 u.', 'Venta ene-nov 2026 u.', 'Var.', 'Perdida u.', 'Perdida Q', 'Por espacio u.', 'Por espacio Q', 'Claves cortas', 'Frentes por pedir', 'Por revisar', 'Abrió otra tienda cerca']].concat(porTienda(A.filas).map((t) => [t.ruta, t.str, t.formato, t.nombre, t.canal, t.comp ? 'Sí' : 'No', r2(t.u25), r2(t.u26), r2(t.crec), r2(t.perdU), r2(t.perdQ), r2(t.espU), r2(t.espQ), t.corto, t.dFr, t.rev, t.cerca ? 'Sí' : '']))), 'Por tienda');
+    const cab = ['Ruta', 'Cadena', 'STR Nbr', 'Formato', 'STR Name', 'Canal', 'Item Nbr', 'Clave', 'Estado', 'Niv', 'Frentes', 'Fondo', 'Peldaños', 'Caben', 'Caben al día', 'Día pico', 'Espacio necesario', 'Frentes necesarios', 'Frentes por pedir', 'Venta/día 2025', 'Venta/día 2026', 'Var.', 'Var. formato', 'Perdida u.', 'Perdida Q', 'Por espacio u.', 'Por espacio Q', 'Precio', 'Fuente', 'Revisar', 'Fecha levantamiento'];
+    U.book_append_sheet(wb, U.aoa_to_sheet([cab].concat(A.filas.map((f) => [f.ruta, f.cadena, f.str, f.formato, f.nombre, f.canal, f.item, f.clave, f.estado, f.nivT, f.fr, f.fo, f.pel, f.E, f.cap, r2(f.pico), f.nec, f.dudoso ? null : f.frNec, f.dFr, f.comp ? r2(f.c25) : null, r2(f.c26), f.comp ? r2(f.crec) : null, r2(f.ref), r2(f.perdU), r2(f.perdQ), r2(f.espU), r2(f.espQ), r2(f.precio), f.fuente, f.dudoso ? f.motivo : '', f.fecha]))), 'Planograma');
     const datos = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const d = new Date(), nombre = 'Planograma_' + d.getFullYear() + '_' + p2(d.getMonth() + 1) + '_' + p2(d.getDate()) + '.xlsx';
     const dir = await dirPG('Reportes', false);
@@ -532,6 +580,8 @@
       }
       case 'pgBase': cargarBase(true); return true;
       case 'pgExcel': excelAnalisis(); return true;
+      case 'pgTienda': X.tienda = val; quieto(pintarAnalisis); return true;
+      case 'pgHojaT': imprimirTienda(); return true;
     }
     return false;
   }
@@ -539,6 +589,10 @@
     if (t.matches('[data-pg=hoja]')) { X.hoja = t.value; lsSet('rutas.pgHoja', X.hoja); quieto(pintarCaptura); return true; }
     if (t.matches('[data-pg=fecha],[data-pg=vendedor]')) { const c = capDe(X.hoja); c[t.dataset.pg] = t.value; guardarCaptura(c); return true; }
     if (t.matches('[data-pg=margen]')) { lsSet(LS_M, Math.max(0, +t.value || 0)); quieto(pintarAnalisis); return true; }
+    if (t.matches('[data-pg=rellenos]')) { lsSet(LS_R, Math.max(1, Math.round(+t.value) || 2)); quieto(pintarAnalisis); return true; }
+    if (t.matches('[data-pg=fondoMax]')) { lsSet(LS_FM, Math.max(1, Math.round(+t.value) || 12)); quieto(pintarAnalisis); return true; }
+    if (t.matches('[data-pgconf]')) { const c = revision(); if (t.checked) c.conf[t.dataset.pgconf] = t.dataset.v; else delete c.conf[t.dataset.pgconf]; guardarCaptura(c); quieto(pintarAnalisis); return true; }
+    if (t.matches('[data-pgcerca]')) { const c = revision(); if (t.checked) c.cerca[t.dataset.pgcerca] = 1; else delete c.cerca[t.dataset.pgcerca]; guardarCaptura(c); quieto(pintarAnalisis); return true; }
     if (t.matches('[data-pgf]')) { const k = t.dataset.pgf; if (k === 'tienda') X.tienda = t.value; else X.f[k] = t.value; quieto(pintarAnalisis); return true; }
     return false;
   }
