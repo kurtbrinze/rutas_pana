@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.34';
+  const VERSION = 'V.2026.35';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -968,6 +968,7 @@
 
   async function onClick(e) {
     const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.getAttribute('href') === '#') e.preventDefault();
     const a = b.dataset.act;
     if (/^dd/.test(a) && window.DevDir.clic(a, b.dataset.v)) return;
     if (/^pg/.test(a) && window.Planograma.clic(a, b.dataset.v)) return;
