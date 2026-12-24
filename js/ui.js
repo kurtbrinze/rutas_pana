@@ -1,7 +1,7 @@
 /* Pantallas y eventos. */
 (function () {
   'use strict';
-  const VERSION = 'V.2026.33';
+  const VERSION = 'V.2026.34';
   const C = window.Core, K = window.Carpetas, IMG = window.Imagen;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1096,7 +1096,7 @@
   async function onChange(e) {
     const t = e.target;
     if (t.matches('[data-dd]')) { window.DevDir.cambio(t); return; }
-    if (t.matches('[data-pg],[data-pgsel],[data-pgf],[data-pgcad]')) { window.Planograma.cambio(t); return; }
+    if (t.matches('[data-pg],[data-pgsel],[data-pgf],[data-pgcad],[data-pgconf],[data-pgcerca]')) { window.Planograma.cambio(t); return; }
     if (t.matches('[data-fk]')) {
       const set = S.filtros[t.dataset.fk];
       t.checked ? set.add(t.value) : set.delete(t.value);
